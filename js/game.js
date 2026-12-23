@@ -195,6 +195,11 @@ window.addEventListener('resize', () => {
   renderer.resize();
 });
 
+if (typeof ResizeObserver !== 'undefined') {
+  const ro = new ResizeObserver(() => renderer.resize());
+  ro.observe(canvas);
+}
+
 // Initialize Level 1 behind the title overlay
 loadLevel(0, true);
 state.phase = 'title';

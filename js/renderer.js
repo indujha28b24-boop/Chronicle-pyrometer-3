@@ -15,19 +15,19 @@ export class Renderer {
   resize() {
     const rect = this.canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.max(300, Math.round(rect.width || 900));
-    const h = Math.max(200, Math.round(rect.height || 600));
-    this.canvas.width = w * dpr;
-    this.canvas.height = h * dpr;
+    const w = Math.max(300, Math.floor(rect.width || 900));
+    const h = Math.max(200, Math.floor(rect.height || 600));
+    this.canvas.width = Math.round(w * dpr);
+    this.canvas.height = Math.round(h * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.width = w;
     this.height = h;
 
-    const padX = 36;
-    const padY = 28;
+    const padX = Math.max(24, Math.floor(w * 0.04));
+    const padY = Math.max(20, Math.floor(h * 0.05));
     const maxTileW = (w - padX * 2) / GRID_COLS;
     const maxTileH = (h - padY * 2) / GRID_ROWS;
-    this.tileSize = Math.floor(Math.min(maxTileW, maxTileH));
+    this.tileSize = Math.max(32, Math.floor(Math.min(maxTileW, maxTileH)));
     this.offsetX = Math.floor((w - this.tileSize * GRID_COLS) / 2);
     this.offsetY = Math.floor((h - this.tileSize * GRID_ROWS) / 2);
   }
