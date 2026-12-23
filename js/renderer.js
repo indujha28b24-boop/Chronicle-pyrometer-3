@@ -107,6 +107,7 @@ export class Renderer {
     this.drawKilnGlows(ctx, state.tiles, timeSec);
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
     this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, timeSec);
+    this.drawRisingWater(ctx, state.waterLevel || 0, timeSec);
     this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
 
@@ -281,6 +282,54 @@ export class Renderer {
         ctx.fill();
       }
     }
+    ctx.restore();
+  }
+
+  drawRisingWater(ctx, waterLevel, timeSec) {
+    const pct = Math.max(0, Math.min(100, waterLevel)) / 100;
+    if (pct <= 0.005) return;
+
+    const bw = GRID_COLS * this.tileSize;
+    const bh = GRID_ROWS * this.tileSize;
+    const ox = this.offsetX;
+    const oy = this.offsetY;
+    const waterHeight = bh * pct * 0.42; // rises smoothly up the lower portion of the folio
+    const surfaceY = oy + bh - waterHeight;
+
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(ox - 4, oy - 4, bw + 8, bh + 8);
+    ctx.clip();
+
+    // Animated wave path
+    ctx.beginPath();
+    ctx.moveTo(ox - 6, oy + bh + 6);
+    ctx.lineTo(ox - 6, surfaceY);
+    const steps = 36;
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const wx = ox - 6 + (bw + 12) * t;
+      const wy =
+        surfaceY +
+        Math.sin(t * Math.PI * 5 + timeSec * 2.6) * 3.5 +
+        Math.cos(t * Math.PI * 3 - timeSec * 1.8) * 1.8;
+      ctx.lineTo(wx, wy);
+    }
+    ctx.lineTo(ox + bw + 6, oy + bh + 6);
+    ctx.closePath();
+
+    const grad = ctx.createLinearGradient(0, surfaceY, 0, oy + bh);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+    grad.addColorStop(0.5, 'rgba(14, 116, 144, 0.34)');
+    grad.addColorStop(1, 'rgba(8, 47, 73, 0.46)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    // Shimmering crest line
+    ctx.strokeStyle = 'rgba(186, 230, 253, 0.55)';
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+
     ctx.restore();
   }
 

@@ -75,7 +75,7 @@ const state = {
   kilnTemp: 240,
   kilnTemps: new Map(),
   coreMeltRatios: new Map(),
-  waterLevel: 100,
+  waterLevel: 0,
   coreCondition: 100,
   inkCondition: 100,
   prevSatisfied: 0,
@@ -130,7 +130,7 @@ function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
       state.coreMeltRatios.set(`${t.x},${t.y}`, 0);
     }
   }
-  state.waterLevel = 100;
+  state.waterLevel = 0;
   state.coreCondition = 100;
   state.inkCondition = 100;
   state.prevSatisfied = 0;
@@ -498,7 +498,9 @@ function loop(nowMs) {
     }
 
     state.kilnTemp = peakTemp + Math.sin(nowMs / 350) * 3;
-    state.waterLevel = Math.max(8, 100 - progressRatio * 48 - beamLoad * 1.4);
+    // Dynamic rising-water level (0% -> 100%)
+    const targetWater = Math.min(100, progressRatio * 82 + beamLoad * 1.6);
+    state.waterLevel += (targetWater - state.waterLevel) * Math.min(1, dt * 3.0);
     state.coreCondition = Math.max(0, 100 * (1 - maxMelt));
     state.inkCondition = Math.max(12, 100 - progressRatio * 44 - (state.kilnTemp > 360 ? progressRatio * 16 : 0));
 
