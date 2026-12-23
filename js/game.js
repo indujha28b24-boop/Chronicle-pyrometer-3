@@ -40,6 +40,9 @@ const btnReset = document.getElementById('btn-reset');
 const btnMute = document.getElementById('btn-mute');
 const elVolumeSlider = document.getElementById('volume-slider');
 const btnStart = document.getElementById('btn-start');
+const btnHowto = document.getElementById('btn-howto');
+const btnHowtoBack = document.getElementById('btn-howto-back');
+const overlayHowto = document.getElementById('overlay-howto');
 const btnResume = document.getElementById('btn-resume');
 const btnPauseRestart = document.getElementById('btn-pause-restart');
 const btnPauseMenu = document.getElementById('btn-pause-menu');
@@ -425,6 +428,22 @@ btnStart.addEventListener('click', () => {
   loadLevel(0, GAME_STATES.PLAYING);
   sound.playRotate();
 });
+
+if (btnHowto && overlayHowto) {
+  btnHowto.addEventListener('click', () => {
+    sound.unlock();
+    overlayTitle.classList.remove('visible');
+    overlayHowto.classList.add('visible');
+  });
+}
+
+if (btnHowtoBack && overlayHowto) {
+  btnHowtoBack.addEventListener('click', () => {
+    sound.unlock();
+    overlayHowto.classList.remove('visible');
+    overlayTitle.classList.add('visible');
+  });
+}
 
 btnResume.addEventListener('click', () => togglePause());
 btnPause.addEventListener('click', () => togglePause());

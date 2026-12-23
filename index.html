@@ -99,7 +99,27 @@
             <span class="legend-chip temp-searing">Searing (3)</span>
           </div>
           <div id="level-select-grid" class="level-select-grid" aria-label="Level selection"></div>
-          <button id="btn-start" class="btn btn-primary">Begin Chronicle</button>
+          <div class="overlay-actions">
+            <button id="btn-start" class="btn btn-primary">Begin Chronicle</button>
+            <button id="btn-howto" class="btn">How to Play</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="overlay-howto" class="overlay">
+        <div class="overlay-card">
+          <div class="overlay-emblem">✦</div>
+          <h2>How to Play</h2>
+          <p class="overlay-desc">
+            Align brass mirrors and tempering lenses so every kiln crucible receives a beam matching its exact temperature tier: <strong>Warm (1)</strong>, <strong>Hot (2)</strong>, or <strong>Searing (3)</strong>.
+          </p>
+          <p class="overlay-desc">
+            <strong>Controls:</strong> Click or drag optics to rotate clockwise. Right-click to rotate counter-clockwise. Or use <kbd>Arrow</kbd>/<kbd>WASD</kbd>/<kbd>Tab</kbd> to select and <kbd>Space</kbd>/<kbd>Enter</kbd> to rotate.
+          </p>
+          <p class="overlay-desc">
+            <strong>Hazards:</strong> Water surges every 10 seconds to lock lower levers. Wrong beams overheat fragile kiln cores above 390°C. Marginalia ink fades over time—seal every crucible before it reaches 0%!
+          </p>
+          <button id="btn-howto-back" class="btn btn-primary">Back to Menu</button>
         </div>
       </div>
 
