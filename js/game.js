@@ -57,6 +57,9 @@ const elGameoverScore = document.getElementById('gameover-score');
 const elVictoryScore = document.getElementById('victory-score');
 const elTotalMoves = document.getElementById('total-moves');
 
+const SAFE_TEMP_THRESHOLD = 390;
+const MELT_LIMIT_SEC = 5.0;
+
 const state = {
   phase: GAME_STATES.MENU,
   levelIndex: 0,
@@ -70,6 +73,7 @@ const state = {
   timeRemaining: LEVELS[0].timeLimit,
   kilnTemp: 240,
   kilnTemps: new Map(),
+  coreMeltRatios: new Map(),
   waterLevel: 100,
   coreCondition: 100,
   inkCondition: 100,
@@ -116,9 +120,11 @@ function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   state.timeRemaining = level.timeLimit;
   state.kilnTemp = 180 + level.id * 35;
   state.kilnTemps = new Map();
+  state.coreMeltRatios = new Map();
   for (const t of state.tiles) {
     if (t.type === 'crucible') {
       state.kilnTemps.set(`${t.x},${t.y}`, 150 + t.targetTemp * 40);
+      state.coreMeltRatios.set(`${t.x},${t.y}`, 0);
     }
   }
   state.waterLevel = 100;
@@ -372,17 +378,41 @@ function loop(nowMs) {
 
       state.kilnTemps.set(key, nextTemp);
       if (nextTemp > peakTemp) peakTemp = nextTemp;
+
+      // Fragile core melt exposure tracking
+      const prevMelt = state.coreMeltRatios.get(key) ?? 0;
+      let nextMelt = prevMelt;
+      if (nextTemp >= SAFE_TEMP_THRESHOLD) {
+        nextMelt = Math.min(1, prevMelt + dt / MELT_LIMIT_SEC);
+      } else {
+        nextMelt = Math.max(0, prevMelt - dt / (MELT_LIMIT_SEC * 1.6));
+      }
+      state.coreMeltRatios.set(key, nextMelt);
+    }
+
+    let maxMelt = 0;
+    for (const m of state.coreMeltRatios.values()) {
+      if (m > maxMelt) maxMelt = m;
     }
 
     state.kilnTemp = peakTemp + Math.sin(nowMs / 350) * 3;
     state.waterLevel = Math.max(8, 100 - progressRatio * 48 - beamLoad * 1.4);
-    state.coreCondition = Math.max(15, 100 - progressRatio * (38 - satisfiedRatio * 18) - Math.max(0, state.moves - level.parMoves) * 4);
+    state.coreCondition = Math.max(0, 100 * (1 - maxMelt));
     state.inkCondition = Math.max(12, 100 - progressRatio * 44 - (state.kilnTemp > 360 ? progressRatio * 16 : 0));
 
     updateHud();
 
-    if (state.timeRemaining <= 0) {
-      elGameoverScore.textContent = String(state.score);
+    if (maxMelt >= 1) {
+      const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
+      if (goDesc) {
+        goDesc.innerHTML = `A fragile kiln core melted under excessive heat. Score so far: <strong id="gameover-score">${state.score}</strong>.`;
+      }
+      setState(GAME_STATES.GAME_OVER);
+    } else if (state.timeRemaining <= 0) {
+      const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
+      if (goDesc) {
+        goDesc.innerHTML = `Time expired before all crucibles reached equilibrium. Score so far: <strong id="gameover-score">${state.score}</strong>.`;
+      }
       setState(GAME_STATES.GAME_OVER);
     }
   }

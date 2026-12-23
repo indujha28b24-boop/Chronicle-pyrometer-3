@@ -106,7 +106,7 @@ export class Renderer {
     this.drawBoard(ctx, state.hoverCell, state.tiles, timeSec);
     this.drawKilnGlows(ctx, state.tiles, timeSec);
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
-    this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.hoverCell, timeSec);
+    this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, timeSec);
     this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
 
@@ -335,7 +335,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawTiles(ctx, tiles, crucibleStates, kilnTemps, hoverCell, timeSec) {
+  drawTiles(ctx, tiles, crucibleStates, kilnTemps, coreMeltRatios, hoverCell, timeSec) {
     for (const tile of tiles) {
       const { cx, cy } = this.tileCenter(tile.x, tile.y);
       const isHovered = hoverCell && hoverCell.x === tile.x && hoverCell.y === tile.y;
@@ -364,6 +364,7 @@ export class Renderer {
             tile,
             crucibleStates.get(`${tile.x},${tile.y}`),
             kilnTemps ? kilnTemps.get(`${tile.x},${tile.y}`) : null,
+            coreMeltRatios ? coreMeltRatios.get(`${tile.x},${tile.y}`) || 0 : 0,
             timeSec
           );
           break;
@@ -529,12 +530,17 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawCrucible(ctx, cx, cy, tile, state, kilnTemp, timeSec) {
+  drawCrucible(ctx, cx, cy, tile, state, kilnTemp, meltRatio, timeSec) {
     const r = this.tileSize * 0.34;
     const info = TEMP_INFO[tile.targetTemp];
     const satisfied = state && state.satisfied;
     const hasBeam = state && state.receivedTemps && state.receivedTemps.length > 0;
     const mismatch = hasBeam && !satisfied;
+    const isDanger = meltRatio > 0.01;
+    const shakeX = isDanger ? Math.sin(timeSec * 36) * (1 + meltRatio * 2.5) : 0;
+    const shakeY = isDanger ? Math.cos(timeSec * 29) * (0.5 + meltRatio * 1.5) : 0;
+    const dx = cx + shakeX;
+    const dy = cy + shakeY;
 
     // Success halo
     if (satisfied) {
@@ -553,38 +559,50 @@ export class Renderer {
     }
 
     // Outer brass crucible bowl
-    ctx.fillStyle = mismatch ? '#331515' : '#241b13';
-    ctx.strokeStyle = satisfied ? COLORS.success : mismatch ? '#ef4444' : info.glow;
-    ctx.lineWidth = satisfied || mismatch ? 3.5 : 2.5;
+    ctx.fillStyle = mismatch || isDanger ? '#331515' : '#241b13';
+    ctx.strokeStyle = satisfied ? COLORS.success : mismatch || isDanger ? '#ef4444' : info.glow;
+    ctx.lineWidth = satisfied || mismatch || isDanger ? 3.5 : 2.5;
     ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.arc(dx, dy, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
-    // Inner core fill
+    // Meltdown countdown arc when fragile core is overheating
+    if (isDanger) {
+      ctx.save();
+      ctx.strokeStyle = meltRatio > 0.6 ? '#ff2a2a' : '#f97316';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(dx, dy, r + 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - meltRatio));
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Inner fragile core fill
     if (satisfied) {
       ctx.fillStyle = info.glow;
-    } else if (mismatch) {
-      const wrongInfo = TEMP_INFO[state.receivedTemps[state.receivedTemps.length - 1]] || info;
+    } else if (mismatch || isDanger) {
+      const wrongInfo = hasBeam ? TEMP_INFO[state.receivedTemps[state.receivedTemps.length - 1]] || info : info;
       ctx.fillStyle = wrongInfo.dim;
     } else {
       ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
     }
     ctx.beginPath();
-    ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
+    ctx.arc(dx, dy, r * 0.62, 0, Math.PI * 2);
     ctx.fill();
 
-    // Target temp number
-    ctx.fillStyle = satisfied ? '#15110c' : mismatch ? '#fca5a5' : info.core;
+    // Target temp number inside the fragile core
+    ctx.fillStyle = satisfied ? '#15110c' : mismatch || isDanger ? '#fca5a5' : info.core;
     ctx.font = `800 ${Math.round(this.tileSize * 0.28)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText(String(tile.targetTemp), cx, cy + 1);
+    ctx.fillText(String(tile.targetTemp), dx, dy + 1);
 
     // Subtle label under crucible
-    ctx.fillStyle = satisfied ? COLORS.success : mismatch ? '#f87171' : COLORS.muted;
+    ctx.fillStyle = satisfied ? COLORS.success : isDanger ? '#ff5555' : mismatch ? '#f87171' : COLORS.muted;
     ctx.font = `700 ${Math.max(9, Math.round(this.tileSize * 0.13))}px system-ui, sans-serif`;
     const tempSuffix = kilnTemp != null ? ` · ${Math.round(kilnTemp)}°C` : '';
-    ctx.fillText((satisfied ? 'MATCHED' : mismatch ? 'OVERHEAT' : info.name) + tempSuffix, cx, cy + r + 11);
+    const statusText = satisfied ? 'MATCHED' : isDanger ? 'MELTING' : mismatch ? 'OVERHEAT' : info.name;
+    ctx.fillText(statusText + tempSuffix, cx, cy + r + 11);
   }
 }
