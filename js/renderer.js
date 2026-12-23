@@ -525,41 +525,57 @@ export class Renderer {
     const r = this.tileSize * 0.34;
     const info = TEMP_INFO[tile.targetTemp];
     const satisfied = state && state.satisfied;
+    const hasBeam = state && state.receivedTemps && state.receivedTemps.length > 0;
+    const mismatch = hasBeam && !satisfied;
 
     // Success halo
     if (satisfied) {
       const pulse = 1 + Math.sin(timeSec * 5) * 0.08;
-      ctx.fillStyle = 'rgba(91, 214, 154, 0.22)';
+      ctx.fillStyle = 'rgba(91, 214, 154, 0.24)';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r * 1.32 * pulse, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (mismatch) {
+      // pulsing crimson warning halo for wrong filament color/temp
+      const pulse = 1 + Math.sin(timeSec * 10) * 0.1;
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.22)';
       ctx.beginPath();
       ctx.arc(cx, cy, r * 1.28 * pulse, 0, Math.PI * 2);
       ctx.fill();
     }
 
     // Outer brass crucible bowl
-    ctx.fillStyle = '#241b13';
-    ctx.strokeStyle = satisfied ? COLORS.success : info.glow;
-    ctx.lineWidth = satisfied ? 3.5 : 2.5;
+    ctx.fillStyle = mismatch ? '#331515' : '#241b13';
+    ctx.strokeStyle = satisfied ? COLORS.success : mismatch ? '#ef4444' : info.glow;
+    ctx.lineWidth = satisfied || mismatch ? 3.5 : 2.5;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
 
     // Inner core fill
-    ctx.fillStyle = satisfied ? info.glow : 'rgba(255, 255, 255, 0.06)';
+    if (satisfied) {
+      ctx.fillStyle = info.glow;
+    } else if (mismatch) {
+      const wrongInfo = TEMP_INFO[state.receivedTemps[state.receivedTemps.length - 1]] || info;
+      ctx.fillStyle = wrongInfo.dim;
+    } else {
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
+    }
     ctx.beginPath();
     ctx.arc(cx, cy, r * 0.62, 0, Math.PI * 2);
     ctx.fill();
 
     // Target temp number
-    ctx.fillStyle = satisfied ? '#15110c' : info.core;
+    ctx.fillStyle = satisfied ? '#15110c' : mismatch ? '#fca5a5' : info.core;
     ctx.font = `800 ${Math.round(this.tileSize * 0.28)}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(String(tile.targetTemp), cx, cy + 1);
 
     // Subtle label under crucible
-    ctx.fillStyle = satisfied ? COLORS.success : COLORS.muted;
-    ctx.font = `600 ${Math.max(9, Math.round(this.tileSize * 0.13))}px system-ui, sans-serif`;
-    ctx.fillText(satisfied ? 'SEALED' : info.name, cx, cy + r + 11);
+    ctx.fillStyle = satisfied ? COLORS.success : mismatch ? '#f87171' : COLORS.muted;
+    ctx.font = `700 ${Math.max(9, Math.round(this.tileSize * 0.13))}px system-ui, sans-serif`;
+    ctx.fillText(satisfied ? 'MATCHED' : mismatch ? 'MISMATCH' : info.name, cx, cy + r + 11);
   }
 }
