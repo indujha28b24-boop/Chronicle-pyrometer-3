@@ -103,7 +103,7 @@ export class Renderer {
     ctx.clearRect(0, 0, this.width, this.height);
 
     this.drawBackdrop(ctx, timeSec);
-    this.drawBoard(ctx, state.hoverCell, state.tiles, timeSec);
+    this.drawBoard(ctx, state.hoverCell, state.selectedCell, state.tiles, timeSec);
     this.drawKilnGlows(ctx, state.tiles, timeSec);
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
     this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, timeSec);
@@ -138,7 +138,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawBoard(ctx, hoverCell, tiles) {
+  drawBoard(ctx, hoverCell, selectedCell, tiles) {
     const bw = GRID_COLS * this.tileSize;
     const bh = GRID_ROWS * this.tileSize;
     const ox = this.offsetX;
@@ -232,6 +232,35 @@ export class Renderer {
         ctx.lineWidth = 2;
         ctx.strokeRect(px + 2, py + 2, this.tileSize - 4, this.tileSize - 4);
       }
+    }
+
+    // Selected control point bracket highlight (mouse & keyboard selection)
+    if (selectedCell) {
+      const px = ox + selectedCell.x * this.tileSize;
+      const py = oy + selectedCell.y * this.tileSize;
+      const b = 10;
+      ctx.save();
+      ctx.strokeStyle = '#f5d896';
+      ctx.lineWidth = 2.5;
+      // Top-left
+      ctx.beginPath();
+      ctx.moveTo(px + 4, py + 4 + b);
+      ctx.lineTo(px + 4, py + 4);
+      ctx.lineTo(px + 4 + b, py + 4);
+      // Top-right
+      ctx.moveTo(px + this.tileSize - 4 - b, py + 4);
+      ctx.lineTo(px + this.tileSize - 4, py + 4);
+      ctx.lineTo(px + this.tileSize - 4, py + 4 + b);
+      // Bottom-left
+      ctx.moveTo(px + 4, py + this.tileSize - 4 - b);
+      ctx.lineTo(px + 4, py + this.tileSize - 4);
+      ctx.lineTo(px + 4 + b, py + this.tileSize - 4);
+      // Bottom-right
+      ctx.moveTo(px + this.tileSize - 4 - b, py + this.tileSize - 4);
+      ctx.lineTo(px + this.tileSize - 4, py + this.tileSize - 4);
+      ctx.lineTo(px + this.tileSize - 4, py + this.tileSize - 4 - b);
+      ctx.stroke();
+      ctx.restore();
     }
   }
 

@@ -3,6 +3,7 @@ import { LEVELS } from './levels.js';
 import {
   evaluatePyrometer,
   findInteractiveControl,
+  getControlPoints,
   rotateControlPoint,
 } from './pyrometer.js';
 import { Renderer } from './renderer.js';
@@ -79,6 +80,8 @@ const state = {
   inkCondition: 100,
   prevSatisfied: 0,
   hoverCell: null,
+  selectedCell: null,
+  dragState: null,
   completeTimer: null,
   lastFrameMs: 0,
 };
@@ -131,6 +134,9 @@ function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   state.coreCondition = 100;
   state.inkCondition = 100;
   state.prevSatisfied = 0;
+  const controls = getControlPoints(state.tiles);
+  state.selectedCell = controls.length ? { x: controls[0].x, y: controls[0].y } : null;
+  state.dragState = null;
 
   updateBeams(false);
   setState(nextPhase);
@@ -228,17 +234,91 @@ function togglePause() {
   }
 }
 
+function cycleSelectedControl(step = 1) {
+  const controls = getControlPoints(state.tiles);
+  if (!controls.length) return;
+  let idx = -1;
+  if (state.selectedCell) {
+    idx = controls.findIndex((t) => t.x === state.selectedCell.x && t.y === state.selectedCell.y);
+  }
+  const next = controls[(idx + step + controls.length) % controls.length];
+  state.selectedCell = { x: next.x, y: next.y };
+  sound.unlock();
+  sound.playRotate();
+}
+
+function moveSelectionByDir(dx, dy) {
+  const controls = getControlPoints(state.tiles);
+  if (!controls.length) return;
+  if (!state.selectedCell) {
+    state.selectedCell = { x: controls[0].x, y: controls[0].y };
+    return;
+  }
+  let best = null;
+  let bestScore = Infinity;
+  for (const t of controls) {
+    if (t.x === state.selectedCell.x && t.y === state.selectedCell.y) continue;
+    const vx = t.x - state.selectedCell.x;
+    const vy = t.y - state.selectedCell.y;
+    const dot = vx * dx + vy * dy;
+    if (dot <= 0) continue;
+    const distSq = vx * vx + vy * vy;
+    const score = distSq / dot;
+    if (score < bestScore) {
+      bestScore = score;
+      best = t;
+    }
+  }
+  if (best) {
+    state.selectedCell = { x: best.x, y: best.y };
+  }
+}
+
 // Event bindings
+canvas.addEventListener('pointerdown', (e) => {
+  if (state.phase !== GAME_STATES.PLAYING) return;
+  const cell = renderer.screenToGrid(e.clientX, e.clientY);
+  const tile = findInteractiveControl(state.tiles, cell);
+  if (tile) {
+    state.selectedCell = { x: tile.x, y: tile.y };
+    state.dragState = {
+      cell: { x: tile.x, y: tile.y },
+      startX: e.clientX,
+      startY: e.clientY,
+      rotatedOnDrag: false,
+    };
+  }
+});
+
 canvas.addEventListener('pointermove', (e) => {
   state.hoverCell = renderer.screenToGrid(e.clientX, e.clientY);
+  if (state.dragState && state.phase === GAME_STATES.PLAYING && !state.dragState.rotatedOnDrag) {
+    const dist = Math.hypot(e.clientX - state.dragState.startX, e.clientY - state.dragState.startY);
+    if (dist >= 18) {
+      rotateTileAt(state.dragState.cell, 1);
+      state.dragState.rotatedOnDrag = true;
+    }
+  }
+});
+
+canvas.addEventListener('pointerup', () => {
+  state.dragState = null;
 });
 
 canvas.addEventListener('pointerleave', () => {
   state.hoverCell = null;
+  state.dragState = null;
 });
 
 canvas.addEventListener('click', (e) => {
   const cell = renderer.screenToGrid(e.clientX, e.clientY);
+  if (state.dragState && state.dragState.rotatedOnDrag) {
+    state.dragState = null;
+    return;
+  }
+  if (findInteractiveControl(state.tiles, cell)) {
+    state.selectedCell = { x: cell.x, y: cell.y };
+  }
   rotateTileAt(cell, 1);
 });
 
@@ -322,6 +402,28 @@ window.addEventListener('keydown', (e) => {
     sound.unlock();
     const muted = sound.toggleMute();
     btnMute.textContent = muted ? '🔇' : '🔊';
+  } else if (state.phase === GAME_STATES.PLAYING) {
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      cycleSelectedControl(e.shiftKey ? -1 : 1);
+    } else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') {
+      e.preventDefault();
+      moveSelectionByDir(1, 0);
+    } else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') {
+      e.preventDefault();
+      moveSelectionByDir(-1, 0);
+    } else if (e.key === 'ArrowDown' || e.key === 's' || e.key === 'S') {
+      e.preventDefault();
+      moveSelectionByDir(0, 1);
+    } else if (e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W') {
+      e.preventDefault();
+      moveSelectionByDir(0, -1);
+    } else if (e.key === ' ' || e.key === 'Enter') {
+      e.preventDefault();
+      rotateTileAt(state.selectedCell, e.shiftKey ? -1 : 1);
+    } else if (e.key === 'q' || e.key === 'Q') {
+      rotateTileAt(state.selectedCell, -1);
+    }
   }
 });
 
