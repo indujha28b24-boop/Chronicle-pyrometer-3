@@ -13,10 +13,10 @@ export const LEVELS = [
   {
     id: 1,
     roman: 'I',
-    title: 'First Ignition',
-    timeLimit: 60,
+    title: 'The First Seal',
+    timeLimit: 120,
     parMoves: 3,
-    hint: 'Click brass mirrors to angle the Hot (2) beam into the crucible.',
+    hint: 'Tutorial: Click each brass mirror to guide the Hot (2) beam into the kiln crucible before water rises or ink fades.',
     tiles: [
       { type: 'emitter', x: 0, y: 4, dir: 1, temp: 2 },
       { type: 'mirror', x: 3, y: 4, rot: 1 },
