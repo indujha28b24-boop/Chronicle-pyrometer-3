@@ -215,9 +215,20 @@ function updateHud() {
   barInk.style.width = `${Math.max(0, Math.min(100, state.inkCondition)).toFixed(1)}%`;
 }
 
+function getWaterSurfaceRow(waterLevel) {
+  const pct = Math.max(0, Math.min(100, waterLevel)) / 100;
+  return 6 - 6 * pct * 0.42;
+}
+
+function isTileSubmerged(tile, waterLevel) {
+  if (!tile) return false;
+  return tile.y + 0.55 >= getWaterSurfaceRow(waterLevel);
+}
+
 function rotateTileAt(cell, delta = 1) {
   if (!cell || state.phase !== GAME_STATES.PLAYING) return;
   const tile = findInteractiveControl(state.tiles, cell);
+  if (!tile || isTileSubmerged(tile, state.waterLevel)) return;
   if (rotateControlPoint(tile, delta)) {
     sound.unlock();
     state.moves++;
@@ -498,9 +509,11 @@ function loop(nowMs) {
     }
 
     state.kilnTemp = peakTemp + Math.sin(nowMs / 350) * 3;
-    // Dynamic rising-water level (0% -> 100%)
-    const targetWater = Math.min(100, progressRatio * 82 + beamLoad * 1.6);
-    state.waterLevel += (targetWater - state.waterLevel) * Math.min(1, dt * 3.0);
+    // Dynamic rising-water level synchronized to 10-second timer surges
+    const elapsedSec = Math.max(0, level.timeLimit - state.timeRemaining);
+    const surgeStep = Math.floor(elapsedSec / 10);
+    const targetWater = Math.min(100, surgeStep * 20);
+    state.waterLevel += (targetWater - state.waterLevel) * Math.min(1, dt * 2.5);
     state.coreCondition = Math.max(0, 100 * (1 - maxMelt));
     state.inkCondition = Math.max(12, 100 - progressRatio * 44 - (state.kilnTemp > 360 ? progressRatio * 16 : 0));
 

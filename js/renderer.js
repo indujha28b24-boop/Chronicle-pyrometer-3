@@ -106,7 +106,7 @@ export class Renderer {
     this.drawBoard(ctx, state.hoverCell, state.selectedCell, state.tiles, timeSec);
     this.drawKilnGlows(ctx, state.tiles, timeSec);
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
-    this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, timeSec);
+    this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, state.waterLevel || 0, timeSec);
     this.drawRisingWater(ctx, state.waterLevel || 0, timeSec);
     this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
@@ -413,10 +413,12 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawTiles(ctx, tiles, crucibleStates, kilnTemps, coreMeltRatios, hoverCell, timeSec) {
+  drawTiles(ctx, tiles, crucibleStates, kilnTemps, coreMeltRatios, hoverCell, waterLevel, timeSec) {
+    const surfaceRow = GRID_ROWS - GRID_ROWS * (Math.max(0, Math.min(100, waterLevel)) / 100) * 0.42;
     for (const tile of tiles) {
       const { cx, cy } = this.tileCenter(tile.x, tile.y);
       const isHovered = hoverCell && hoverCell.x === tile.x && hoverCell.y === tile.y;
+      const isSubmerged = (tile.type === 'mirror' || tile.type === 'lens') && tile.y + 0.55 >= surfaceRow;
 
       switch (tile.type) {
         case 'wall':
@@ -426,13 +428,13 @@ export class Renderer {
           this.drawEmitter(ctx, cx, cy, tile, timeSec);
           break;
         case 'mirror':
-          this.drawMirror(ctx, cx, cy, tile, isHovered);
+          this.drawMirror(ctx, cx, cy, tile, isHovered && !isSubmerged);
           break;
         case 'splitter':
           this.drawSplitter(ctx, cx, cy);
           break;
         case 'lens':
-          this.drawLens(ctx, cx, cy, tile, isHovered);
+          this.drawLens(ctx, cx, cy, tile, isHovered && !isSubmerged);
           break;
         case 'crucible':
           this.drawCrucible(
@@ -446,6 +448,20 @@ export class Renderer {
             timeSec
           );
           break;
+      }
+
+      if (isSubmerged) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(14, 116, 144, 0.35)';
+        ctx.beginPath();
+        ctx.arc(cx, cy, this.tileSize * 0.34, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#bae6fd';
+        ctx.font = `700 ${Math.max(8, Math.round(this.tileSize * 0.11))}px system-ui, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('LOCKED', cx, cy + this.tileSize * 0.39);
+        ctx.restore();
       }
     }
   }
