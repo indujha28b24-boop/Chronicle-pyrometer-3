@@ -17,8 +17,30 @@ export class Renderer {
       speed: 0.012 + (i % 5) * 0.004,
       phase: i * 1.17,
     }));
+    this.particles = [];
     this.buildParchmentTexture();
     this.resize();
+  }
+
+  spawnBurst(gx, gy, color = '#f5d896', count = 12) {
+    const { cx, cy } = this.tileCenter(gx, gy);
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+      const speed = 35 + Math.random() * 75;
+      this.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed,
+        life: 0.45 + Math.random() * 0.35,
+        maxLife: 0.8,
+        size: 1.8 + Math.random() * 2.2,
+        color,
+      });
+    }
+    if (this.particles.length > 140) {
+      this.particles.splice(0, this.particles.length - 140);
+    }
   }
 
   buildParchmentTexture() {
@@ -109,6 +131,7 @@ export class Renderer {
     this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, state.waterLevel || 0, timeSec);
     this.drawRisingWater(ctx, state.waterLevel || 0, timeSec);
     this.drawMarginaliaInk(ctx, state.inkCondition ?? 100, timeSec);
+    this.drawParticles(ctx);
     this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
 
@@ -368,6 +391,29 @@ export class Renderer {
       ctx.strokeStyle = `rgba(245, 158, 11, ${Math.max(0.08, pulse).toFixed(3)})`;
       ctx.lineWidth = 3;
       ctx.strokeRect(ox - 12, oy - 12, bw + 24, bh + 24);
+    }
+    ctx.restore();
+  }
+
+  drawParticles(ctx) {
+    if (!this.particles.length) return;
+    ctx.save();
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.x += p.vx * 0.016;
+      p.y += p.vy * 0.016;
+      p.vy += 28 * 0.016; // gentle gravity
+      p.life -= 0.016;
+      if (p.life <= 0) {
+        this.particles.splice(i, 1);
+        continue;
+      }
+      const alpha = Math.max(0, p.life / p.maxLife);
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * alpha, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
   }

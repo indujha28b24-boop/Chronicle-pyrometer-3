@@ -13,6 +13,7 @@ import { sound } from './audio.js';
 const canvas = document.getElementById('game-canvas');
 const renderer = new Renderer(canvas);
 
+const elLevelSelectGrid = document.getElementById('level-select-grid');
 const elWarningToast = document.getElementById('warning-toast');
 const elSubtitle = document.getElementById('level-subtitle');
 const elLevelHud = document.getElementById('hud-level');
@@ -73,6 +74,7 @@ const state = {
   totalMoves: 0,
   score: 0,
   levelScore: 0,
+  levelScores: [0, 0, 0, 0],
   timeRemaining: LEVELS[0].timeLimit,
   kilnTemp: 240,
   kilnTemps: new Map(),
@@ -117,7 +119,38 @@ function setState(nextState) {
   btnPause.disabled = nextState !== GAME_STATES.PLAYING && nextState !== GAME_STATES.PAUSED;
   btnReset.disabled = nextState === GAME_STATES.MENU;
 
+  if (nextState === GAME_STATES.MENU) {
+    renderLevelSelect();
+  }
+
   updateHud();
+}
+
+function renderLevelSelect() {
+  if (!elLevelSelectGrid) return;
+  elLevelSelectGrid.innerHTML = '';
+  LEVELS.forEach((lvl, idx) => {
+    const unlocked = idx <= state.unlockedLevel;
+    const btn = document.createElement('button');
+    btn.className = 'level-card';
+    btn.disabled = !unlocked;
+    const best = state.levelScores[idx] || 0;
+    btn.innerHTML = `
+      <span class="level-card-top">
+        <span>Level ${lvl.roman}</span>
+        <span>${unlocked ? 'UNLOCKED' : 'LOCKED'}</span>
+      </span>
+      <span class="level-card-title">${lvl.title}</span>
+      <span class="level-card-score">${best > 0 ? `Best: ${best}` : unlocked ? 'Ready' : 'Complete prev'}</span>
+    `;
+    btn.addEventListener('click', () => {
+      if (!unlocked) return;
+      sound.unlock();
+      loadLevel(idx, GAME_STATES.PLAYING);
+      sound.playRotate();
+    });
+    elLevelSelectGrid.appendChild(btn);
+  });
 }
 
 function showWarning(message) {
@@ -179,10 +212,17 @@ function updateBeams(playEffects = true) {
   if (playEffects && state.phase === GAME_STATES.PLAYING) {
     if (state.beamResult.satisfiedCount > state.prevSatisfied) {
       sound.playCrucibleLock();
+      for (const ind of state.beamResult.targetIndicators || []) {
+        if (ind.satisfied) renderer.spawnBurst(ind.x, ind.y, '#5bd69a', 14);
+      }
     }
     if (state.beamResult.allSatisfied) {
       const level = LEVELS[state.levelIndex];
       state.levelScore = computeLevelScore(level);
+      state.levelScores[state.levelIndex] = Math.max(
+        state.levelScores[state.levelIndex] || 0,
+        state.levelScore
+      );
       state.score += state.levelScore;
       state.totalMoves += state.moves;
       if (state.levelIndex + 1 > state.unlockedLevel) {
@@ -257,6 +297,7 @@ function rotateTileAt(cell, delta = 1) {
     sound.unlock();
     state.moves++;
     sound.playRotate();
+    renderer.spawnBurst(tile.x, tile.y, '#f5d896', 8);
     updateBeams(true);
   }
 }
