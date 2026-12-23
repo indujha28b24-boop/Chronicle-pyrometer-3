@@ -25,6 +25,16 @@ export function findInteractiveControl(tiles, cell) {
 }
 
 /**
+ * Checks whether a canvas-space pointer position (px, py) falls within
+ * the interactive radius of a control tile's center.
+ */
+export function isPointWithinControl(tile, px, py, tileCenterFn, tileSize, radiusFactor = 0.46) {
+  if (!tile) return false;
+  const { cx, cy } = tileCenterFn(tile.x, tile.y);
+  return Math.hypot(px - cx, py - cy) <= tileSize * radiusFactor;
+}
+
+/**
  * Cycles the filament / optic position of a control point.
  * Returns true if the control point was updated.
  */

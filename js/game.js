@@ -4,6 +4,7 @@ import {
   evaluatePyrometer,
   findInteractiveControl,
   getControlPoints,
+  isPointWithinControl,
   rotateControlPoint,
 } from './pyrometer.js';
 import { Renderer } from './renderer.js';
@@ -308,15 +309,27 @@ function moveSelectionByDir(dx, dy) {
   }
 }
 
+function getHitControl(clientX, clientY) {
+  const cell = renderer.screenToGrid(clientX, clientY);
+  const tile = findInteractiveControl(state.tiles, cell);
+  if (!tile) return null;
+  const rect = canvas.getBoundingClientRect();
+  const px = clientX - rect.left;
+  const py = clientY - rect.top;
+  if (!isPointWithinControl(tile, px, py, (x, y) => renderer.tileCenter(x, y), renderer.tileSize)) {
+    return null;
+  }
+  return { cell, tile };
+}
+
 // Event bindings
 canvas.addEventListener('pointerdown', (e) => {
   if (state.phase !== GAME_STATES.PLAYING) return;
-  const cell = renderer.screenToGrid(e.clientX, e.clientY);
-  const tile = findInteractiveControl(state.tiles, cell);
-  if (tile) {
-    state.selectedCell = { x: tile.x, y: tile.y };
+  const hit = getHitControl(e.clientX, e.clientY);
+  if (hit && !isTileSubmerged(hit.tile, state.waterLevel)) {
+    state.selectedCell = { x: hit.tile.x, y: hit.tile.y };
     state.dragState = {
-      cell: { x: tile.x, y: tile.y },
+      cell: { x: hit.tile.x, y: hit.tile.y },
       startX: e.clientX,
       startY: e.clientY,
       rotatedOnDrag: false,
@@ -345,21 +358,22 @@ canvas.addEventListener('pointerleave', () => {
 });
 
 canvas.addEventListener('click', (e) => {
-  const cell = renderer.screenToGrid(e.clientX, e.clientY);
   if (state.dragState && state.dragState.rotatedOnDrag) {
     state.dragState = null;
     return;
   }
-  if (findInteractiveControl(state.tiles, cell)) {
-    state.selectedCell = { x: cell.x, y: cell.y };
-  }
-  rotateTileAt(cell, 1);
+  const hit = getHitControl(e.clientX, e.clientY);
+  if (!hit || isTileSubmerged(hit.tile, state.waterLevel)) return;
+  state.selectedCell = { x: hit.cell.x, y: hit.cell.y };
+  rotateTileAt(hit.cell, 1);
 });
 
 canvas.addEventListener('contextmenu', (e) => {
   e.preventDefault();
-  const cell = renderer.screenToGrid(e.clientX, e.clientY);
-  rotateTileAt(cell, -1);
+  const hit = getHitControl(e.clientX, e.clientY);
+  if (!hit || isTileSubmerged(hit.tile, state.waterLevel)) return;
+  state.selectedCell = { x: hit.cell.x, y: hit.cell.y };
+  rotateTileAt(hit.cell, -1);
 });
 
 btnStart.addEventListener('click', () => {
