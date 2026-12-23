@@ -1,6 +1,10 @@
 import { GAME_STATES } from './config.js';
 import { LEVELS } from './levels.js';
-import { traceBeams } from './beam.js';
+import {
+  evaluatePyrometer,
+  findInteractiveControl,
+  rotateControlPoint,
+} from './pyrometer.js';
 import { Renderer } from './renderer.js';
 import { sound } from './audio.js';
 
@@ -128,7 +132,7 @@ function computeLevelScore(level) {
 }
 
 function updateBeams(playEffects = true) {
-  state.beamResult = traceBeams(state.tiles);
+  state.beamResult = evaluatePyrometer(state.tiles);
 
   if (playEffects && state.phase === GAME_STATES.PLAYING) {
     if (state.beamResult.satisfiedCount > state.prevSatisfied) {
@@ -193,12 +197,9 @@ function updateHud() {
 
 function rotateTileAt(cell, delta = 1) {
   if (!cell || state.phase !== GAME_STATES.PLAYING) return;
-  const tile = state.tiles.find((t) => t.x === cell.x && t.y === cell.y);
-  if (!tile) return;
-
-  if (tile.type === 'mirror' || tile.type === 'lens') {
+  const tile = findInteractiveControl(state.tiles, cell);
+  if (rotateControlPoint(tile, delta)) {
     sound.unlock();
-    tile.rot = (tile.rot + delta + 2) % 2;
     state.moves++;
     sound.playRotate();
     updateBeams(true);
