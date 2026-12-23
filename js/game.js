@@ -12,6 +12,7 @@ import { sound } from './audio.js';
 const canvas = document.getElementById('game-canvas');
 const renderer = new Renderer(canvas);
 
+const elWarningToast = document.getElementById('warning-toast');
 const elSubtitle = document.getElementById('level-subtitle');
 const elLevelHud = document.getElementById('hud-level');
 const elCrucibles = document.getElementById('hud-crucibles');
@@ -79,6 +80,11 @@ const state = {
   coreCondition: 100,
   inkCondition: 100,
   prevSatisfied: 0,
+  lastSurgeStep: 0,
+  warnedLowTime: false,
+  warnedOverheat: false,
+  warnedLowInk: false,
+  toastTimer: null,
   hoverCell: null,
   selectedCell: null,
   dragState: null,
@@ -113,8 +119,20 @@ function setState(nextState) {
   updateHud();
 }
 
+function showWarning(message) {
+  if (!elWarningToast) return;
+  elWarningToast.textContent = message;
+  elWarningToast.classList.add('visible');
+  clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => {
+    elWarningToast.classList.remove('visible');
+  }, 2800);
+}
+
 function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   clearTimeout(state.completeTimer);
+  clearTimeout(state.toastTimer);
+  if (elWarningToast) elWarningToast.classList.remove('visible');
   state.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
   const level = LEVELS[state.levelIndex];
   state.tiles = cloneTiles(level.tiles);
@@ -134,6 +152,10 @@ function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   state.coreCondition = 100;
   state.inkCondition = 100;
   state.prevSatisfied = 0;
+  state.lastSurgeStep = 0;
+  state.warnedLowTime = false;
+  state.warnedOverheat = false;
+  state.warnedLowInk = false;
   const controls = getControlPoints(state.tiles);
   state.selectedCell = controls.length ? { x: controls[0].x, y: controls[0].y } : null;
   state.dragState = null;
@@ -513,11 +535,27 @@ function loop(nowMs) {
     // Dynamic rising-water level synchronized to 10-second timer surges
     const elapsedSec = Math.max(0, level.timeLimit - state.timeRemaining);
     const surgeStep = Math.floor(elapsedSec / 10);
+    if (surgeStep > state.lastSurgeStep) {
+      state.lastSurgeStep = surgeStep;
+      showWarning('Water surge! Lower levers submerging.');
+    }
     const targetWater = Math.min(100, surgeStep * 20);
     state.waterLevel += (targetWater - state.waterLevel) * Math.min(1, dt * 2.5);
     state.coreCondition = Math.max(0, 100 * (1 - maxMelt));
     const inkFadeRate = 100 / Math.max(25, level.timeLimit * 1.15) + (state.kilnTemp > 360 ? 1.4 : 0);
     state.inkCondition = Math.max(0, state.inkCondition - inkFadeRate * dt);
+
+    // One-shot warning notifications
+    if (state.timeRemaining <= 15 && !state.warnedLowTime) {
+      state.warnedLowTime = true;
+      showWarning('15 seconds remaining!');
+    } else if (maxMelt > 0.12 && !state.warnedOverheat) {
+      state.warnedOverheat = true;
+      showWarning('Warning: Fragile kiln core overheating!');
+    } else if (state.inkCondition <= 25 && !state.warnedLowInk) {
+      state.warnedLowInk = true;
+      showWarning('Warning: Marginalia ink fading fast!');
+    }
 
     updateHud();
 
