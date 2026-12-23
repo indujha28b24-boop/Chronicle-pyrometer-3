@@ -9,7 +9,54 @@ export class Renderer {
     this.tileSize = 80;
     this.offsetX = 0;
     this.offsetY = 0;
+    this.parchmentPattern = null;
+    this.embers = Array.from({ length: 28 }, (_, i) => ({
+      x: ((i * 73) % 100) / 100,
+      y: ((i * 41) % 100) / 100,
+      size: 1 + (i % 3) * 0.7,
+      speed: 0.012 + (i % 5) * 0.004,
+      phase: i * 1.17,
+    }));
+    this.buildParchmentTexture();
     this.resize();
+  }
+
+  buildParchmentTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const pctx = c.getContext('2d');
+
+    pctx.fillStyle = '#261c14';
+    pctx.fillRect(0, 0, 256, 256);
+
+    // Subtle sepia mottling patches
+    for (let i = 0; i < 90; i++) {
+      const rx = (i * 59) % 256;
+      const ry = (i * 97) % 256;
+      const rr = 14 + (i % 24);
+      const grad = pctx.createRadialGradient(rx, ry, 0, rx, ry, rr);
+      grad.addColorStop(0, i % 2 === 0 ? 'rgba(138, 100, 44, 0.08)' : 'rgba(15, 10, 6, 0.09)');
+      grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      pctx.fillStyle = grad;
+      pctx.beginPath();
+      pctx.arc(rx, ry, rr, 0, Math.PI * 2);
+      pctx.fill();
+    }
+
+    // Fine vellum grain fibers
+    pctx.strokeStyle = 'rgba(243, 230, 203, 0.035)';
+    pctx.lineWidth = 1;
+    for (let i = 0; i < 120; i++) {
+      const x = (i * 37) % 256;
+      const y = (i * 83) % 256;
+      pctx.beginPath();
+      pctx.moveTo(x, y);
+      pctx.lineTo(x + ((i % 7) - 3) * 4, y + ((i % 5) - 2) * 3);
+      pctx.stroke();
+    }
+
+    this.parchmentPattern = this.ctx.createPattern(c, 'repeat');
   }
 
   resize() {
@@ -55,44 +102,97 @@ export class Renderer {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
 
-    this.drawBackdrop(ctx);
-    this.drawBoard(ctx, state.hoverCell, state.tiles);
+    this.drawBackdrop(ctx, timeSec);
+    this.drawBoard(ctx, state.hoverCell, state.tiles, timeSec);
+    this.drawKilnGlows(ctx, state.tiles, timeSec);
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
     this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.hoverCell, timeSec);
+    this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
 
-  drawBackdrop(ctx) {
+  drawBackdrop(ctx, timeSec) {
     const grad = ctx.createRadialGradient(
       this.width / 2,
-      this.height / 2,
-      this.tileSize,
+      this.height * 0.45,
+      this.tileSize * 0.8,
       this.width / 2,
       this.height / 2,
-      Math.max(this.width, this.height) * 0.7
+      Math.max(this.width, this.height) * 0.72
     );
-    grad.addColorStop(0, '#241c14');
-    grad.addColorStop(1, '#100c09');
+    grad.addColorStop(0, '#332418');
+    grad.addColorStop(0.55, '#1b130d');
+    grad.addColorStop(1, '#0c0805');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, this.width, this.height);
+
+    // Subtle astrolabe halo on the workbench behind the folio
+    ctx.save();
+    ctx.translate(this.width / 2, this.height / 2);
+    ctx.rotate(timeSec * 0.015);
+    ctx.strokeStyle = 'rgba(212, 166, 87, 0.06)';
+    ctx.lineWidth = 1;
+    const outerR = Math.min(this.width, this.height) * 0.48;
+    ctx.beginPath();
+    ctx.arc(0, 0, outerR, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
 
   drawBoard(ctx, hoverCell, tiles) {
     const bw = GRID_COLS * this.tileSize;
     const bh = GRID_ROWS * this.tileSize;
+    const ox = this.offsetX;
+    const oy = this.offsetY;
 
-    // Outer brass frame
-    ctx.fillStyle = COLORS.boardBg;
-    ctx.fillRect(this.offsetX - 6, this.offsetY - 6, bw + 12, bh + 12);
-    ctx.strokeStyle = 'rgba(212, 166, 87, 0.38)';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(this.offsetX - 6, this.offsetY - 6, bw + 12, bh + 12);
+    // Soft drop shadow beneath the illuminated folio
+    ctx.save();
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.72)';
+    ctx.shadowBlur = 32;
+    ctx.shadowOffsetY = 10;
+    ctx.fillStyle = '#1f160f';
+    ctx.fillRect(ox - 12, oy - 12, bw + 24, bh + 24);
+    ctx.restore();
 
-    // Grid tiles
+    // Parchment texture base inside the folio
+    ctx.fillStyle = this.parchmentPattern || COLORS.boardBg;
+    ctx.fillRect(ox - 10, oy - 10, bw + 20, bh + 20);
+
+    // Double gilded ancient manuscript border
+    ctx.strokeStyle = 'rgba(245, 216, 150, 0.52)';
+    ctx.lineWidth = 2.2;
+    ctx.strokeRect(ox - 10, oy - 10, bw + 20, bh + 20);
+
+    ctx.strokeStyle = 'rgba(212, 166, 87, 0.28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(ox - 4, oy - 4, bw + 8, bh + 8);
+
+    // Decorative corner rosettes
+    const corners = [
+      [ox - 10, oy - 10],
+      [ox + bw + 10, oy - 10],
+      [ox - 10, oy + bh + 10],
+      [ox + bw + 10, oy + bh + 10],
+    ];
+    for (const [cx, cy] of corners) {
+      ctx.fillStyle = '#2a1d12';
+      ctx.strokeStyle = COLORS.brassBright;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = COLORS.brassBright;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Checkerboard vellum cells
     for (let y = 0; y < GRID_ROWS; y++) {
       for (let x = 0; x < GRID_COLS; x++) {
-        const px = this.offsetX + x * this.tileSize;
-        const py = this.offsetY + y * this.tileSize;
-        ctx.fillStyle = (x + y) % 2 === 0 ? '#1b1611' : '#17120e';
+        const px = ox + x * this.tileSize;
+        const py = oy + y * this.tileSize;
+        ctx.fillStyle = (x + y) % 2 === 0 ? 'rgba(243, 230, 203, 0.035)' : 'rgba(18, 12, 8, 0.16)';
         ctx.fillRect(px, py, this.tileSize, this.tileSize);
         ctx.strokeStyle = COLORS.tileLine;
         ctx.lineWidth = 1;
@@ -100,19 +200,89 @@ export class Renderer {
       }
     }
 
+    // Subtle compass rose watermark in center of the manuscript
+    ctx.save();
+    const midX = ox + bw / 2;
+    const midY = oy + bh / 2;
+    const wr = Math.min(bw, bh) * 0.3;
+    ctx.strokeStyle = 'rgba(212, 166, 87, 0.07)';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.arc(midX, midY, wr, 0, Math.PI * 2);
+    ctx.arc(midX, midY, wr * 0.72, 0, Math.PI * 2);
+    ctx.stroke();
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      ctx.beginPath();
+      ctx.moveTo(midX + Math.cos(a) * wr * 0.25, midY + Math.sin(a) * wr * 0.25);
+      ctx.lineTo(midX + Math.cos(a) * wr * 1.08, midY + Math.sin(a) * wr * 1.08);
+      ctx.stroke();
+    }
+    ctx.restore();
+
     // Hover highlight for rotatable tiles
     if (hoverCell) {
       const tile = tiles.find((t) => t.x === hoverCell.x && t.y === hoverCell.y);
       if (tile && (tile.type === 'mirror' || tile.type === 'lens')) {
-        const px = this.offsetX + hoverCell.x * this.tileSize;
-        const py = this.offsetY + hoverCell.y * this.tileSize;
-        ctx.fillStyle = 'rgba(242, 207, 133, 0.1)';
+        const px = ox + hoverCell.x * this.tileSize;
+        const py = oy + hoverCell.y * this.tileSize;
+        ctx.fillStyle = 'rgba(245, 216, 150, 0.12)';
         ctx.fillRect(px + 1, py + 1, this.tileSize - 2, this.tileSize - 2);
-        ctx.strokeStyle = 'rgba(242, 207, 133, 0.55)';
+        ctx.strokeStyle = 'rgba(245, 216, 150, 0.65)';
         ctx.lineWidth = 2;
         ctx.strokeRect(px + 2, py + 2, this.tileSize - 4, this.tileSize - 4);
       }
     }
+  }
+
+  drawKilnGlows(ctx, tiles, timeSec) {
+    const flicker = 0.94 + Math.sin(timeSec * 4.3) * 0.06;
+    ctx.save();
+    for (const tile of tiles) {
+      if (tile.type === 'emitter' || tile.type === 'crucible') {
+        const { cx, cy } = this.tileCenter(tile.x, tile.y);
+        const r = this.tileSize * (tile.type === 'emitter' ? 1.35 : 1.05) * flicker;
+        const info = TEMP_INFO[tile.temp || tile.targetTemp] || TEMP_INFO[2];
+        const grad = ctx.createRadialGradient(cx, cy, 4, cx, cy, r);
+        grad.addColorStop(0, info.dim);
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  drawAtmosphericOverlay(ctx, tiles, timeSec) {
+    // Rising warm embers / dust motes
+    ctx.save();
+    for (const e of this.embers) {
+      const y = (e.y - timeSec * e.speed) % 1;
+      const py = (y < 0 ? y + 1 : y) * this.height;
+      const px = e.x * this.width + Math.sin(timeSec * 0.8 + e.phase) * 14;
+      const alpha = 0.16 + Math.sin(timeSec * 2.2 + e.phase) * 0.12;
+      ctx.fillStyle = `rgba(255, 214, 140, ${Math.max(0.03, alpha).toFixed(3)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, e.size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Soft candlelit edge vignette
+    const vig = ctx.createRadialGradient(
+      this.width / 2,
+      this.height / 2,
+      Math.min(this.width, this.height) * 0.32,
+      this.width / 2,
+      this.height / 2,
+      Math.max(this.width, this.height) * 0.68
+    );
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+    vig.addColorStop(1, 'rgba(8, 5, 3, 0.38)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, this.width, this.height);
+    ctx.restore();
   }
 
   drawBeams(ctx, segments, timeSec) {
