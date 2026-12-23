@@ -69,6 +69,7 @@ const state = {
   levelScore: 0,
   timeRemaining: LEVELS[0].timeLimit,
   kilnTemp: 240,
+  kilnTemps: new Map(),
   waterLevel: 100,
   coreCondition: 100,
   inkCondition: 100,
@@ -114,6 +115,12 @@ function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   state.levelScore = 0;
   state.timeRemaining = level.timeLimit;
   state.kilnTemp = 180 + level.id * 35;
+  state.kilnTemps = new Map();
+  for (const t of state.tiles) {
+    if (t.type === 'crucible') {
+      state.kilnTemps.set(`${t.x},${t.y}`, 150 + t.targetTemp * 40);
+    }
+  }
   state.waterLevel = 100;
   state.coreCondition = 100;
   state.inkCondition = 100;
@@ -183,6 +190,7 @@ function updateHud() {
 
   const kilnPct = Math.max(0, Math.min(100, ((state.kilnTemp - 100) / 400) * 100));
   elKilnTemp.textContent = `${Math.round(state.kilnTemp)}°C`;
+  elKilnTemp.classList.toggle('warning', state.kilnTemp >= 390);
   barKilnTemp.style.width = `${kilnPct.toFixed(1)}%`;
 
   elWater.textContent = `${Math.round(state.waterLevel)}%`;
@@ -339,7 +347,34 @@ function loop(nowMs) {
       ? state.beamResult.satisfiedCount / state.beamResult.totalCrucibles
       : 0;
 
-    state.kilnTemp = Math.min(480, 180 + level.id * 30 + beamLoad * 14 + Math.sin(nowMs / 350) * 6 + progressRatio * 55);
+    // Independent kiln temperature regulation per crucible
+    let peakTemp = 180 + level.id * 25;
+    for (const t of state.tiles) {
+      if (t.type !== 'crucible') continue;
+      const key = `${t.x},${t.y}`;
+      const cState = state.beamResult.crucibleStates.get(key);
+      const current = state.kilnTemps.get(key) ?? (150 + t.targetTemp * 40);
+      const idealTemp = 160 + t.targetTemp * 65; // WARM: 225, HOT: 290, SEARING: 355
+      const hasBeam = cState && cState.receivedTemps.length > 0;
+      const satisfied = Boolean(cState && cState.satisfied);
+
+      let nextTemp = current;
+      if (satisfied) {
+        // Regulate smoothly toward ideal temperature
+        nextTemp += (idealTemp - current) * Math.min(1, dt * 1.8);
+      } else if (hasBeam) {
+        // Incorrect match: overheat rapidly!
+        nextTemp = Math.min(500, current + dt * 26);
+      } else {
+        // Unlit: drift slowly toward ambient heat
+        nextTemp += (170 - current) * Math.min(1, dt * 0.25);
+      }
+
+      state.kilnTemps.set(key, nextTemp);
+      if (nextTemp > peakTemp) peakTemp = nextTemp;
+    }
+
+    state.kilnTemp = peakTemp + Math.sin(nowMs / 350) * 3;
     state.waterLevel = Math.max(8, 100 - progressRatio * 48 - beamLoad * 1.4);
     state.coreCondition = Math.max(15, 100 - progressRatio * (38 - satisfiedRatio * 18) - Math.max(0, state.moves - level.parMoves) * 4);
     state.inkCondition = Math.max(12, 100 - progressRatio * 44 - (state.kilnTemp > 360 ? progressRatio * 16 : 0));

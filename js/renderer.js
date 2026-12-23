@@ -106,7 +106,7 @@ export class Renderer {
     this.drawBoard(ctx, state.hoverCell, state.tiles, timeSec);
     this.drawKilnGlows(ctx, state.tiles, timeSec);
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
-    this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.hoverCell, timeSec);
+    this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.hoverCell, timeSec);
     this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
 
@@ -335,7 +335,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawTiles(ctx, tiles, crucibleStates, hoverCell, timeSec) {
+  drawTiles(ctx, tiles, crucibleStates, kilnTemps, hoverCell, timeSec) {
     for (const tile of tiles) {
       const { cx, cy } = this.tileCenter(tile.x, tile.y);
       const isHovered = hoverCell && hoverCell.x === tile.x && hoverCell.y === tile.y;
@@ -357,7 +357,15 @@ export class Renderer {
           this.drawLens(ctx, cx, cy, tile, isHovered);
           break;
         case 'crucible':
-          this.drawCrucible(ctx, cx, cy, tile, crucibleStates.get(`${tile.x},${tile.y}`), timeSec);
+          this.drawCrucible(
+            ctx,
+            cx,
+            cy,
+            tile,
+            crucibleStates.get(`${tile.x},${tile.y}`),
+            kilnTemps ? kilnTemps.get(`${tile.x},${tile.y}`) : null,
+            timeSec
+          );
           break;
       }
     }
@@ -521,7 +529,7 @@ export class Renderer {
     ctx.restore();
   }
 
-  drawCrucible(ctx, cx, cy, tile, state, timeSec) {
+  drawCrucible(ctx, cx, cy, tile, state, kilnTemp, timeSec) {
     const r = this.tileSize * 0.34;
     const info = TEMP_INFO[tile.targetTemp];
     const satisfied = state && state.satisfied;
@@ -576,6 +584,7 @@ export class Renderer {
     // Subtle label under crucible
     ctx.fillStyle = satisfied ? COLORS.success : mismatch ? '#f87171' : COLORS.muted;
     ctx.font = `700 ${Math.max(9, Math.round(this.tileSize * 0.13))}px system-ui, sans-serif`;
-    ctx.fillText(satisfied ? 'MATCHED' : mismatch ? 'MISMATCH' : info.name, cx, cy + r + 11);
+    const tempSuffix = kilnTemp != null ? ` · ${Math.round(kilnTemp)}°C` : '';
+    ctx.fillText((satisfied ? 'MATCHED' : mismatch ? 'OVERHEAT' : info.name) + tempSuffix, cx, cy + r + 11);
   }
 }
