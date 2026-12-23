@@ -14,6 +14,8 @@ export const LEVELS = [
     id: 1,
     roman: 'I',
     title: 'First Ignition',
+    timeLimit: 60,
+    parMoves: 3,
     hint: 'Click brass mirrors to angle the Hot (2) beam into the crucible.',
     tiles: [
       { type: 'emitter', x: 0, y: 4, dir: 1, temp: 2 },
@@ -29,6 +31,8 @@ export const LEVELS = [
     id: 2,
     roman: 'II',
     title: 'Dual Resonance',
+    timeLimit: 75,
+    parMoves: 2,
     hint: 'The diamond prism splits a beam perpendicularly to warm both crucibles.',
     tiles: [
       { type: 'emitter', x: 0, y: 2, dir: 1, temp: 1 },
@@ -46,6 +50,8 @@ export const LEVELS = [
     id: 3,
     roman: 'III',
     title: 'The Tempered Lens',
+    timeLimit: 90,
+    parMoves: 4,
     hint: 'Align the Heating (+1) and Cooling (-1) lenses along the beam path.',
     tiles: [
       { type: 'emitter', x: 0, y: 2, dir: 1, temp: 2 },
@@ -64,6 +70,8 @@ export const LEVELS = [
     id: 4,
     roman: 'IV',
     title: 'Grand Chronicle',
+    timeLimit: 120,
+    parMoves: 6,
     hint: 'Combine mirrors, splitters, and both lenses to balance all three pyrometers.',
     tiles: [
       { type: 'emitter', x: 0, y: 3, dir: 1, temp: 2 },

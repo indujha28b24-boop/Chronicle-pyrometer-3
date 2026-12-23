@@ -23,6 +23,14 @@
           <span class="stat-value" id="hud-crucibles">0 / 1</span>
         </div>
         <div class="stat">
+          <span class="stat-label">Score</span>
+          <span class="stat-value" id="hud-score">0</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="hud-timer">01:00</span>
+        </div>
+        <div class="stat">
           <span class="stat-label">Moves</span>
           <span class="stat-value" id="hud-moves">0</span>
         </div>
@@ -32,7 +40,8 @@
         <button id="btn-prev" class="btn btn-icon" title="Previous level" aria-label="Previous level">‹</button>
         <span class="level-indicator" id="level-indicator">1 / 4</span>
         <button id="btn-next" class="btn btn-icon" title="Next level" aria-label="Next level">›</button>
-        <button id="btn-reset" class="btn" title="Reset level (R)">Reset</button>
+        <button id="btn-pause" class="btn" title="Pause game (P)">Pause</button>
+        <button id="btn-reset" class="btn" title="Restart level (R)">Reset</button>
         <button id="btn-mute" class="btn btn-icon" title="Toggle sound (M)" aria-label="Toggle sound">🔊</button>
       </div>
     </header>
@@ -56,6 +65,19 @@
         </div>
       </div>
 
+      <div id="overlay-paused" class="overlay">
+        <div class="overlay-card">
+          <div class="overlay-emblem">❚❚</div>
+          <h2>Workshop Paused</h2>
+          <p class="overlay-desc">The kiln cools silently while you ponder the next alignment.</p>
+          <div class="overlay-actions">
+            <button id="btn-resume" class="btn btn-primary">Resume</button>
+            <button id="btn-pause-restart" class="btn">Restart Level</button>
+            <button id="btn-pause-menu" class="btn">Main Menu</button>
+          </div>
+        </div>
+      </div>
+
       <div id="overlay-complete" class="overlay">
         <div class="overlay-card">
           <div class="overlay-emblem">✦</div>
@@ -63,8 +85,24 @@
           <p class="overlay-desc" id="complete-desc">All crucibles reached thermal equilibrium.</p>
           <div class="complete-metrics">
             <span>Moves: <strong id="complete-moves">0</strong></span>
+            <span> · </span>
+            <span>Level Bonus: <strong id="complete-score">0</strong></span>
           </div>
           <button id="btn-next-level" class="btn btn-primary">Next Level</button>
+        </div>
+      </div>
+
+      <div id="overlay-gameover" class="overlay">
+        <div class="overlay-card">
+          <div class="overlay-emblem">⌛</div>
+          <h2>The Kiln Has Cooled</h2>
+          <p class="overlay-desc">
+            Time expired before all crucibles reached equilibrium. Score so far: <strong id="gameover-score">0</strong>.
+          </p>
+          <div class="overlay-actions">
+            <button id="btn-retry" class="btn btn-primary">Retry Level</button>
+            <button id="btn-gameover-menu" class="btn">Main Menu</button>
+          </div>
         </div>
       </div>
 
@@ -73,7 +111,7 @@
           <div class="overlay-emblem">✹</div>
           <h2>All Four Chronicles Complete</h2>
           <p class="overlay-desc">
-            Every pyrometer in the observatory hums in harmony. Total rotations across your journey: <strong id="total-moves">0</strong>.
+            Every pyrometer in the observatory hums in harmony. Final score: <strong id="victory-score">0</strong> · Total moves: <strong id="total-moves">0</strong>.
           </p>
           <button id="btn-replay" class="btn btn-primary">Play Again</button>
         </div>
@@ -82,7 +120,7 @@
 
     <footer class="footer-bar">
       <span id="level-hint">Click any brass optic to rotate clockwise. Right-click to rotate counter-clockwise.</span>
-      <span class="shortcuts">Shortcuts: <kbd>R</kbd> Reset · <kbd>M</kbd> Mute</span>
+      <span class="shortcuts">Shortcuts: <kbd>P</kbd> Pause · <kbd>R</kbd> Reset · <kbd>M</kbd> Mute</span>
     </footer>
   </div>
 

@@ -1,3 +1,4 @@
+import { GAME_STATES } from './config.js';
 import { LEVELS } from './levels.js';
 import { traceBeams } from './beam.js';
 import { Renderer } from './renderer.js';
@@ -8,74 +9,135 @@ const renderer = new Renderer(canvas);
 
 const elSubtitle = document.getElementById('level-subtitle');
 const elCrucibles = document.getElementById('hud-crucibles');
+const elScore = document.getElementById('hud-score');
+const elTimer = document.getElementById('hud-timer');
 const elMoves = document.getElementById('hud-moves');
 const elLevelIndicator = document.getElementById('level-indicator');
 const elHint = document.getElementById('level-hint');
 
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
+const btnPause = document.getElementById('btn-pause');
 const btnReset = document.getElementById('btn-reset');
 const btnMute = document.getElementById('btn-mute');
 const btnStart = document.getElementById('btn-start');
+const btnResume = document.getElementById('btn-resume');
+const btnPauseRestart = document.getElementById('btn-pause-restart');
+const btnPauseMenu = document.getElementById('btn-pause-menu');
 const btnNextLevel = document.getElementById('btn-next-level');
+const btnRetry = document.getElementById('btn-retry');
+const btnGameoverMenu = document.getElementById('btn-gameover-menu');
 const btnReplay = document.getElementById('btn-replay');
 
 const overlayTitle = document.getElementById('overlay-title');
+const overlayPaused = document.getElementById('overlay-paused');
 const overlayComplete = document.getElementById('overlay-complete');
+const overlayGameover = document.getElementById('overlay-gameover');
 const overlayVictory = document.getElementById('overlay-victory');
+
 const elCompleteTitle = document.getElementById('complete-title');
 const elCompleteDesc = document.getElementById('complete-desc');
 const elCompleteMoves = document.getElementById('complete-moves');
+const elCompleteScore = document.getElementById('complete-score');
+const elGameoverScore = document.getElementById('gameover-score');
+const elVictoryScore = document.getElementById('victory-score');
 const elTotalMoves = document.getElementById('total-moves');
 
 const state = {
+  phase: GAME_STATES.MENU,
   levelIndex: 0,
+  unlockedLevel: 0,
   tiles: [],
   beamResult: null,
   moves: 0,
   totalMoves: 0,
+  score: 0,
+  levelScore: 0,
+  timeRemaining: LEVELS[0].timeLimit,
   prevSatisfied: 0,
   hoverCell: null,
-  phase: 'title', // 'title' | 'playing' | 'complete' | 'victory'
   completeTimer: null,
+  lastFrameMs: 0,
 };
 
 function cloneTiles(tiles) {
   return tiles.map((t) => ({ ...t }));
 }
 
-function loadLevel(index, keepPhase = false) {
+function formatTime(sec) {
+  const s = Math.max(0, Math.ceil(sec));
+  const mins = Math.floor(s / 60);
+  const rem = s % 60;
+  return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
+}
+
+function setState(nextState) {
+  state.phase = nextState;
+
+  overlayTitle.classList.toggle('visible', nextState === GAME_STATES.MENU);
+  overlayPaused.classList.toggle('visible', nextState === GAME_STATES.PAUSED);
+  overlayComplete.classList.toggle('visible', nextState === GAME_STATES.LEVEL_COMPLETE);
+  overlayGameover.classList.toggle('visible', nextState === GAME_STATES.GAME_OVER);
+  overlayVictory.classList.toggle('visible', nextState === GAME_STATES.FINAL_VICTORY);
+
+  btnPause.textContent = nextState === GAME_STATES.PAUSED ? 'Resume' : 'Pause';
+  btnPause.disabled = nextState !== GAME_STATES.PLAYING && nextState !== GAME_STATES.PAUSED;
+  btnReset.disabled = nextState === GAME_STATES.MENU;
+
+  updateHud();
+}
+
+function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   clearTimeout(state.completeTimer);
   state.levelIndex = Math.max(0, Math.min(LEVELS.length - 1, index));
   const level = LEVELS[state.levelIndex];
   state.tiles = cloneTiles(level.tiles);
   state.moves = 0;
+  state.levelScore = 0;
+  state.timeRemaining = level.timeLimit;
   state.prevSatisfied = 0;
-  if (!keepPhase) {
-    state.phase = 'playing';
-  }
-
-  overlayComplete.classList.remove('visible');
-  overlayVictory.classList.remove('visible');
 
   updateBeams(false);
-  updateHud();
+  setState(nextPhase);
+}
+
+function computeLevelScore(level) {
+  const base = 500;
+  const timeBonus = Math.round(state.timeRemaining * 10);
+  const parDiff = Math.max(0, level.parMoves - state.moves);
+  const efficiencyBonus = parDiff * 100 + (state.moves <= level.parMoves ? 250 : 0);
+  return base + timeBonus + efficiencyBonus;
 }
 
 function updateBeams(playEffects = true) {
   state.beamResult = traceBeams(state.tiles);
 
-  if (playEffects && state.phase === 'playing') {
+  if (playEffects && state.phase === GAME_STATES.PLAYING) {
     if (state.beamResult.satisfiedCount > state.prevSatisfied) {
       sound.playCrucibleLock();
     }
     if (state.beamResult.allSatisfied) {
-      state.phase = 'complete';
+      const level = LEVELS[state.levelIndex];
+      state.levelScore = computeLevelScore(level);
+      state.score += state.levelScore;
       state.totalMoves += state.moves;
+      if (state.levelIndex + 1 > state.unlockedLevel) {
+        state.unlockedLevel = Math.min(LEVELS.length - 1, state.levelIndex + 1);
+      }
       sound.playLevelComplete();
       state.completeTimer = setTimeout(() => {
-        showCompleteOverlay();
-      }, 450);
+        if (state.levelIndex === LEVELS.length - 1) {
+          elVictoryScore.textContent = String(state.score);
+          elTotalMoves.textContent = String(state.totalMoves);
+          setState(GAME_STATES.FINAL_VICTORY);
+        } else {
+          elCompleteTitle.textContent = `Level ${level.roman} Sealed`;
+          elCompleteDesc.textContent = `${level.title} reached thermal equilibrium.`;
+          elCompleteMoves.textContent = String(state.moves);
+          elCompleteScore.textContent = `+${state.levelScore}`;
+          setState(GAME_STATES.LEVEL_COMPLETE);
+        }
+      }, 420);
     }
   }
 
@@ -83,33 +145,22 @@ function updateBeams(playEffects = true) {
   updateHud();
 }
 
-function showCompleteOverlay() {
-  const level = LEVELS[state.levelIndex];
-  if (state.levelIndex === LEVELS.length - 1) {
-    state.phase = 'victory';
-    elTotalMoves.textContent = String(state.totalMoves);
-    overlayVictory.classList.add('visible');
-  } else {
-    elCompleteTitle.textContent = `Level ${level.roman} Sealed`;
-    elCompleteDesc.textContent = `${level.title} reached thermal equilibrium.`;
-    elCompleteMoves.textContent = String(state.moves);
-    overlayComplete.classList.add('visible');
-  }
-}
-
 function updateHud() {
   const level = LEVELS[state.levelIndex];
   elSubtitle.textContent = `Level ${level.roman} — ${level.title}`;
   elHint.textContent = level.hint;
   elLevelIndicator.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
+  elScore.textContent = String(state.score);
   elMoves.textContent = String(state.moves);
+  elTimer.textContent = formatTime(state.timeRemaining);
+  elTimer.classList.toggle('warning', state.timeRemaining <= 15 && state.phase === GAME_STATES.PLAYING);
   elCrucibles.textContent = `${state.beamResult.satisfiedCount} / ${state.beamResult.totalCrucibles}`;
   btnPrev.disabled = state.levelIndex === 0;
-  btnNext.disabled = state.levelIndex === LEVELS.length - 1;
+  btnNext.disabled = state.levelIndex >= state.unlockedLevel;
 }
 
 function rotateTileAt(cell, delta = 1) {
-  if (!cell || state.phase !== 'playing') return;
+  if (!cell || state.phase !== GAME_STATES.PLAYING) return;
   const tile = state.tiles.find((t) => t.x === cell.x && t.y === cell.y);
   if (!tile) return;
 
@@ -119,6 +170,14 @@ function rotateTileAt(cell, delta = 1) {
     state.moves++;
     sound.playRotate();
     updateBeams(true);
+  }
+}
+
+function togglePause() {
+  if (state.phase === GAME_STATES.PLAYING) {
+    setState(GAME_STATES.PAUSED);
+  } else if (state.phase === GAME_STATES.PAUSED) {
+    setState(GAME_STATES.PLAYING);
   }
 }
 
@@ -144,35 +203,59 @@ canvas.addEventListener('contextmenu', (e) => {
 
 btnStart.addEventListener('click', () => {
   sound.unlock();
-  overlayTitle.classList.remove('visible');
-  state.phase = 'playing';
+  state.score = 0;
+  state.totalMoves = 0;
+  loadLevel(0, GAME_STATES.PLAYING);
   sound.playRotate();
+});
+
+btnResume.addEventListener('click', () => togglePause());
+btnPause.addEventListener('click', () => togglePause());
+
+btnPauseRestart.addEventListener('click', () => {
+  sound.unlock();
+  loadLevel(state.levelIndex, GAME_STATES.PLAYING);
+});
+
+btnPauseMenu.addEventListener('click', () => {
+  loadLevel(0, GAME_STATES.MENU);
 });
 
 btnNextLevel.addEventListener('click', () => {
   sound.unlock();
-  loadLevel(state.levelIndex + 1);
+  loadLevel(state.levelIndex + 1, GAME_STATES.PLAYING);
+});
+
+btnRetry.addEventListener('click', () => {
+  sound.unlock();
+  loadLevel(state.levelIndex, GAME_STATES.PLAYING);
+});
+
+btnGameoverMenu.addEventListener('click', () => {
+  loadLevel(0, GAME_STATES.MENU);
 });
 
 btnReplay.addEventListener('click', () => {
   sound.unlock();
+  state.score = 0;
   state.totalMoves = 0;
-  loadLevel(0);
+  state.unlockedLevel = 0;
+  loadLevel(0, GAME_STATES.PLAYING);
 });
 
 btnPrev.addEventListener('click', () => {
   sound.unlock();
-  if (state.levelIndex > 0) loadLevel(state.levelIndex - 1);
+  if (state.levelIndex > 0) loadLevel(state.levelIndex - 1, GAME_STATES.PLAYING);
 });
 
 btnNext.addEventListener('click', () => {
   sound.unlock();
-  if (state.levelIndex < LEVELS.length - 1) loadLevel(state.levelIndex + 1);
+  if (state.levelIndex < state.unlockedLevel) loadLevel(state.levelIndex + 1, GAME_STATES.PLAYING);
 });
 
 btnReset.addEventListener('click', () => {
   sound.unlock();
-  loadLevel(state.levelIndex);
+  if (state.phase !== GAME_STATES.MENU) loadLevel(state.levelIndex, GAME_STATES.PLAYING);
 });
 
 btnMute.addEventListener('click', () => {
@@ -182,8 +265,12 @@ btnMute.addEventListener('click', () => {
 });
 
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'r' || e.key === 'R') {
-    if (state.phase === 'playing') loadLevel(state.levelIndex);
+  if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
+    togglePause();
+  } else if (e.key === 'r' || e.key === 'R') {
+    if (state.phase === GAME_STATES.PLAYING || state.phase === GAME_STATES.PAUSED || state.phase === GAME_STATES.GAME_OVER) {
+      loadLevel(state.levelIndex, GAME_STATES.PLAYING);
+    }
   } else if (e.key === 'm' || e.key === 'M') {
     sound.unlock();
     const muted = sound.toggleMute();
@@ -200,12 +287,24 @@ if (typeof ResizeObserver !== 'undefined') {
   ro.observe(canvas);
 }
 
-// Initialize Level 1 behind the title overlay
-loadLevel(0, true);
-state.phase = 'title';
+// Initialize Level 1 behind the MENU overlay
+loadLevel(0, GAME_STATES.MENU);
 
-// Main render loop
+// Main loop with timer ticking during PLAYING state
 function loop(nowMs) {
+  const dt = state.lastFrameMs ? Math.min(0.1, (nowMs - state.lastFrameMs) / 1000) : 0;
+  state.lastFrameMs = nowMs;
+
+  if (state.phase === GAME_STATES.PLAYING && !state.beamResult.allSatisfied) {
+    state.timeRemaining = Math.max(0, state.timeRemaining - dt);
+    elTimer.textContent = formatTime(state.timeRemaining);
+    elTimer.classList.toggle('warning', state.timeRemaining <= 15);
+    if (state.timeRemaining <= 0) {
+      elGameoverScore.textContent = String(state.score);
+      setState(GAME_STATES.GAME_OVER);
+    }
+  }
+
   renderer.render(state, nowMs / 1000);
   requestAnimationFrame(loop);
 }

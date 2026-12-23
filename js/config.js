@@ -1,6 +1,15 @@
 export const GRID_COLS = 9;
 export const GRID_ROWS = 6;
 
+export const GAME_STATES = {
+  MENU: 'MENU',
+  PLAYING: 'PLAYING',
+  PAUSED: 'PAUSED',
+  LEVEL_COMPLETE: 'LEVEL_COMPLETE',
+  GAME_OVER: 'GAME_OVER',
+  FINAL_VICTORY: 'FINAL_VICTORY',
+};
+
 // Directions: 0 = North, 1 = East, 2 = South, 3 = West
 export const DIR_DX = [0, 1, 0, -1];
 export const DIR_DY = [-1, 0, 1, 0];

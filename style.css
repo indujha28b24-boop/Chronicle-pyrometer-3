@@ -291,6 +291,17 @@ body {
   color: var(--parchment);
 }
 
+.overlay-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+}
+
+.stat-value.warning {
+  color: #ff9f43;
+}
+
 .footer-bar {
   width: 100%;
   max-width: 1120px;
