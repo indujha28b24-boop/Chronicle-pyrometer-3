@@ -19,20 +19,20 @@
 
       <div class="hud-stats">
         <div class="stat">
-          <span class="stat-label">Crucibles</span>
-          <span class="stat-value" id="hud-crucibles">0 / 1</span>
+          <span class="stat-label">Level</span>
+          <span class="stat-value" id="hud-level">1 / 4</span>
         </div>
         <div class="stat">
           <span class="stat-label">Score</span>
           <span class="stat-value" id="hud-score">0</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Time</span>
-          <span class="stat-value" id="hud-timer">01:00</span>
+          <span class="stat-label">Crucibles</span>
+          <span class="stat-value" id="hud-crucibles">0 / 1</span>
         </div>
         <div class="stat">
-          <span class="stat-label">Moves</span>
-          <span class="stat-value" id="hud-moves">0</span>
+          <span class="stat-label">Time</span>
+          <span class="stat-value" id="hud-timer">01:00</span>
         </div>
       </div>
 
@@ -43,6 +43,41 @@
         <button id="btn-pause" class="btn" title="Pause game (P)">Pause</button>
         <button id="btn-reset" class="btn" title="Restart level (R)">Reset</button>
         <button id="btn-mute" class="btn btn-icon" title="Toggle sound (M)" aria-label="Toggle sound">🔊</button>
+      </div>
+
+      <div class="hud-gauges" aria-label="Workshop telemetry">
+        <div class="gauge">
+          <div class="gauge-top">
+            <span class="gauge-label">Kiln Temp</span>
+            <span class="gauge-value" id="hud-kiln-temp">180°C</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill fill-kiln" id="bar-kiln-temp"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-top">
+            <span class="gauge-label">Water Level</span>
+            <span class="gauge-value" id="hud-water">100%</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill fill-water" id="bar-water"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-top">
+            <span class="gauge-label">Fragile Core</span>
+            <span class="gauge-value" id="hud-core">100%</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill fill-core" id="bar-core"></div></div>
+        </div>
+        <div class="gauge">
+          <div class="gauge-top">
+            <span class="gauge-label">Marginalia Ink</span>
+            <span class="gauge-value" id="hud-ink">100%</span>
+          </div>
+          <div class="gauge-track"><div class="gauge-fill fill-ink" id="bar-ink"></div></div>
+        </div>
+        <div class="stat stat-inline">
+          <span class="stat-label">Moves</span>
+          <span class="stat-value" id="hud-moves">0</span>
+        </div>
       </div>
     </header>
 

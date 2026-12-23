@@ -302,6 +302,91 @@ body {
   color: #ff9f43;
 }
 
+.hud-gauges {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(110px, 1fr)) auto;
+  align-items: center;
+  gap: 14px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(212, 166, 87, 0.18);
+}
+
+.gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.gauge-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 0.7rem;
+}
+
+.gauge-label {
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+}
+
+.gauge-value {
+  font-weight: 700;
+  color: var(--parchment);
+  font-variant-numeric: tabular-nums;
+}
+
+.gauge-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(212, 166, 87, 0.22);
+  overflow: hidden;
+}
+
+.gauge-fill {
+  height: 100%;
+  width: 100%;
+  border-radius: 999px;
+  transition: width 0.2s ease;
+}
+
+.fill-kiln {
+  background: linear-gradient(90deg, #f59e0b, #ef4444);
+}
+
+.fill-water {
+  background: linear-gradient(90deg, #38bdf8, #0284c7);
+}
+
+.fill-core {
+  background: linear-gradient(90deg, #5bd69a, #eab308);
+}
+
+.fill-ink {
+  background: linear-gradient(90deg, #d4a657, #f5d896);
+}
+
+.stat-inline {
+  padding-left: 8px;
+  border-left: 1px solid rgba(212, 166, 87, 0.18);
+}
+
+@media (max-width: 720px) {
+  .hud-gauges {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .stat-inline {
+    grid-column: span 2;
+    border-left: none;
+    padding-left: 0;
+    flex-direction: row;
+    justify-content: center;
+    gap: 8px;
+  }
+}
+
 .footer-bar {
   width: 100%;
   max-width: 1120px;

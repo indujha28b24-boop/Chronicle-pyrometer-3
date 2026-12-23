@@ -8,12 +8,22 @@ const canvas = document.getElementById('game-canvas');
 const renderer = new Renderer(canvas);
 
 const elSubtitle = document.getElementById('level-subtitle');
+const elLevelHud = document.getElementById('hud-level');
 const elCrucibles = document.getElementById('hud-crucibles');
 const elScore = document.getElementById('hud-score');
 const elTimer = document.getElementById('hud-timer');
 const elMoves = document.getElementById('hud-moves');
 const elLevelIndicator = document.getElementById('level-indicator');
 const elHint = document.getElementById('level-hint');
+
+const elKilnTemp = document.getElementById('hud-kiln-temp');
+const barKilnTemp = document.getElementById('bar-kiln-temp');
+const elWater = document.getElementById('hud-water');
+const barWater = document.getElementById('bar-water');
+const elCore = document.getElementById('hud-core');
+const barCore = document.getElementById('bar-core');
+const elInk = document.getElementById('hud-ink');
+const barInk = document.getElementById('bar-ink');
 
 const btnPrev = document.getElementById('btn-prev');
 const btnNext = document.getElementById('btn-next');
@@ -54,6 +64,10 @@ const state = {
   score: 0,
   levelScore: 0,
   timeRemaining: LEVELS[0].timeLimit,
+  kilnTemp: 240,
+  waterLevel: 100,
+  coreCondition: 100,
+  inkCondition: 100,
   prevSatisfied: 0,
   hoverCell: null,
   completeTimer: null,
@@ -95,6 +109,10 @@ function loadLevel(index, nextPhase = GAME_STATES.PLAYING) {
   state.moves = 0;
   state.levelScore = 0;
   state.timeRemaining = level.timeLimit;
+  state.kilnTemp = 180 + level.id * 35;
+  state.waterLevel = 100;
+  state.coreCondition = 100;
+  state.inkCondition = 100;
   state.prevSatisfied = 0;
 
   updateBeams(false);
@@ -149,6 +167,7 @@ function updateHud() {
   const level = LEVELS[state.levelIndex];
   elSubtitle.textContent = `Level ${level.roman} — ${level.title}`;
   elHint.textContent = level.hint;
+  elLevelHud.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
   elLevelIndicator.textContent = `${state.levelIndex + 1} / ${LEVELS.length}`;
   elScore.textContent = String(state.score);
   elMoves.textContent = String(state.moves);
@@ -157,6 +176,19 @@ function updateHud() {
   elCrucibles.textContent = `${state.beamResult.satisfiedCount} / ${state.beamResult.totalCrucibles}`;
   btnPrev.disabled = state.levelIndex === 0;
   btnNext.disabled = state.levelIndex >= state.unlockedLevel;
+
+  const kilnPct = Math.max(0, Math.min(100, ((state.kilnTemp - 100) / 400) * 100));
+  elKilnTemp.textContent = `${Math.round(state.kilnTemp)}°C`;
+  barKilnTemp.style.width = `${kilnPct.toFixed(1)}%`;
+
+  elWater.textContent = `${Math.round(state.waterLevel)}%`;
+  barWater.style.width = `${Math.max(0, Math.min(100, state.waterLevel)).toFixed(1)}%`;
+
+  elCore.textContent = `${Math.round(state.coreCondition)}%`;
+  barCore.style.width = `${Math.max(0, Math.min(100, state.coreCondition)).toFixed(1)}%`;
+
+  elInk.textContent = `${Math.round(state.inkCondition)}%`;
+  barInk.style.width = `${Math.max(0, Math.min(100, state.inkCondition)).toFixed(1)}%`;
 }
 
 function rotateTileAt(cell, delta = 1) {
@@ -297,8 +329,22 @@ function loop(nowMs) {
 
   if (state.phase === GAME_STATES.PLAYING && !state.beamResult.allSatisfied) {
     state.timeRemaining = Math.max(0, state.timeRemaining - dt);
-    elTimer.textContent = formatTime(state.timeRemaining);
-    elTimer.classList.toggle('warning', state.timeRemaining <= 15);
+
+    // Dynamic workshop telemetry
+    const level = LEVELS[state.levelIndex];
+    const progressRatio = 1 - state.timeRemaining / level.timeLimit;
+    const beamLoad = state.beamResult.segments.length;
+    const satisfiedRatio = state.beamResult.totalCrucibles
+      ? state.beamResult.satisfiedCount / state.beamResult.totalCrucibles
+      : 0;
+
+    state.kilnTemp = Math.min(480, 180 + level.id * 30 + beamLoad * 14 + Math.sin(nowMs / 350) * 6 + progressRatio * 55);
+    state.waterLevel = Math.max(8, 100 - progressRatio * 48 - beamLoad * 1.4);
+    state.coreCondition = Math.max(15, 100 - progressRatio * (38 - satisfiedRatio * 18) - Math.max(0, state.moves - level.parMoves) * 4);
+    state.inkCondition = Math.max(12, 100 - progressRatio * 44 - (state.kilnTemp > 360 ? progressRatio * 16 : 0));
+
+    updateHud();
+
     if (state.timeRemaining <= 0) {
       elGameoverScore.textContent = String(state.score);
       setState(GAME_STATES.GAME_OVER);
