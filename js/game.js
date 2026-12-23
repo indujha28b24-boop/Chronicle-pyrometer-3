@@ -212,6 +212,7 @@ function updateHud() {
   barCore.style.width = `${Math.max(0, Math.min(100, state.coreCondition)).toFixed(1)}%`;
 
   elInk.textContent = `${Math.round(state.inkCondition)}%`;
+  elInk.classList.toggle('warning', state.inkCondition <= 25);
   barInk.style.width = `${Math.max(0, Math.min(100, state.inkCondition)).toFixed(1)}%`;
 }
 
@@ -515,7 +516,8 @@ function loop(nowMs) {
     const targetWater = Math.min(100, surgeStep * 20);
     state.waterLevel += (targetWater - state.waterLevel) * Math.min(1, dt * 2.5);
     state.coreCondition = Math.max(0, 100 * (1 - maxMelt));
-    state.inkCondition = Math.max(12, 100 - progressRatio * 44 - (state.kilnTemp > 360 ? progressRatio * 16 : 0));
+    const inkFadeRate = 100 / Math.max(25, level.timeLimit * 1.15) + (state.kilnTemp > 360 ? 1.4 : 0);
+    state.inkCondition = Math.max(0, state.inkCondition - inkFadeRate * dt);
 
     updateHud();
 
@@ -523,6 +525,12 @@ function loop(nowMs) {
       const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
       if (goDesc) {
         goDesc.innerHTML = `A fragile kiln core melted under excessive heat. Score so far: <strong id="gameover-score">${state.score}</strong>.`;
+      }
+      setState(GAME_STATES.GAME_OVER);
+    } else if (state.inkCondition <= 0) {
+      const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
+      if (goDesc) {
+        goDesc.innerHTML = `The marginalia ink faded beyond legibility. Score so far: <strong id="gameover-score">${state.score}</strong>.`;
       }
       setState(GAME_STATES.GAME_OVER);
     } else if (state.timeRemaining <= 0) {

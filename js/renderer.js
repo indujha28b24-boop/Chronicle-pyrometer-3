@@ -108,6 +108,7 @@ export class Renderer {
     this.drawBeams(ctx, state.beamResult.segments, timeSec);
     this.drawTiles(ctx, state.tiles, state.beamResult.crucibleStates, state.kilnTemps, state.coreMeltRatios, state.hoverCell, state.waterLevel || 0, timeSec);
     this.drawRisingWater(ctx, state.waterLevel || 0, timeSec);
+    this.drawMarginaliaInk(ctx, state.inkCondition ?? 100, timeSec);
     this.drawAtmosphericOverlay(ctx, state.tiles, timeSec);
   }
 
@@ -330,6 +331,44 @@ export class Renderer {
     ctx.lineWidth = 1.6;
     ctx.stroke();
 
+    ctx.restore();
+  }
+
+  drawMarginaliaInk(ctx, inkCondition, timeSec) {
+    const ratio = Math.max(0, Math.min(100, inkCondition)) / 100;
+    const bw = GRID_COLS * this.tileSize;
+    const bh = GRID_ROWS * this.tileSize;
+    const ox = this.offsetX;
+    const oy = this.offsetY;
+
+    ctx.save();
+    // Fading marginalia script ticks along the left & right folio margins
+    const alpha = Math.max(0.04, ratio * 0.52);
+    ctx.strokeStyle = `rgba(245, 216, 150, ${alpha.toFixed(3)})`;
+    ctx.lineWidth = 1.5;
+    const count = 8;
+    for (let i = 0; i < count; i++) {
+      const ly = oy + ((i + 0.5) / count) * bh;
+      const len = 6 + (i % 3) * 3;
+      // Left margin flourish
+      ctx.beginPath();
+      ctx.moveTo(ox - 14 - len, ly);
+      ctx.lineTo(ox - 12, ly);
+      ctx.stroke();
+      // Right margin flourish
+      ctx.beginPath();
+      ctx.moveTo(ox + bw + 12, ly);
+      ctx.lineTo(ox + bw + 14 + len, ly);
+      ctx.stroke();
+    }
+
+    // Critical fading warning pulse around the folio border when ink <= 25%
+    if (ratio <= 0.25) {
+      const pulse = 0.25 + Math.sin(timeSec * 8) * 0.2;
+      ctx.strokeStyle = `rgba(245, 158, 11, ${Math.max(0.08, pulse).toFixed(3)})`;
+      ctx.lineWidth = 3;
+      ctx.strokeRect(ox - 12, oy - 12, bw + 24, bh + 24);
+    }
     ctx.restore();
   }
 
