@@ -114,6 +114,7 @@ function setState(nextState) {
   state.phase = nextState;
 
   overlayTitle.classList.toggle('visible', nextState === GAME_STATES.MENU);
+  if (overlayHowto) overlayHowto.classList.remove('visible');
   overlayPaused.classList.toggle('visible', nextState === GAME_STATES.PAUSED);
   overlayComplete.classList.toggle('visible', nextState === GAME_STATES.LEVEL_COMPLETE);
   overlayGameover.classList.toggle('visible', nextState === GAME_STATES.GAME_OVER);
