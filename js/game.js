@@ -38,6 +38,7 @@ const btnNext = document.getElementById('btn-next');
 const btnPause = document.getElementById('btn-pause');
 const btnReset = document.getElementById('btn-reset');
 const btnMute = document.getElementById('btn-mute');
+const elVolumeSlider = document.getElementById('volume-slider');
 const btnStart = document.getElementById('btn-start');
 const btnResume = document.getElementById('btn-resume');
 const btnPauseRestart = document.getElementById('btn-pause-restart');
@@ -480,6 +481,14 @@ btnMute.addEventListener('click', () => {
   btnMute.textContent = muted ? '🔇' : '🔊';
 });
 
+if (elVolumeSlider) {
+  elVolumeSlider.addEventListener('input', (e) => {
+    sound.unlock();
+    const vol = Number(e.target.value) / 100;
+    sound.setVolume(vol);
+  });
+}
+
 window.addEventListener('keydown', (e) => {
   if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') {
     togglePause();
@@ -592,6 +601,7 @@ function loop(nowMs) {
     const surgeStep = Math.floor(elapsedSec / 10);
     if (surgeStep > state.lastSurgeStep) {
       state.lastSurgeStep = surgeStep;
+      sound.playWaterSurge();
       showWarning('Water surge! Lower levers submerging.');
     }
     const targetWater = Math.min(100, surgeStep * 20);
@@ -606,27 +616,32 @@ function loop(nowMs) {
       showWarning('15 seconds remaining!');
     } else if (maxMelt > 0.12 && !state.warnedOverheat) {
       state.warnedOverheat = true;
+      sound.playOverheatWarning();
       showWarning('Warning: Fragile kiln core overheating!');
     } else if (state.inkCondition <= 25 && !state.warnedLowInk) {
       state.warnedLowInk = true;
+      sound.playOverheatWarning();
       showWarning('Warning: Marginalia ink fading fast!');
     }
 
     updateHud();
 
     if (maxMelt >= 1) {
+      sound.playGameOver();
       const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
       if (goDesc) {
         goDesc.innerHTML = `A fragile kiln core melted under excessive heat. Score so far: <strong id="gameover-score">${state.score}</strong>.`;
       }
       setState(GAME_STATES.GAME_OVER);
     } else if (state.inkCondition <= 0) {
+      sound.playGameOver();
       const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
       if (goDesc) {
         goDesc.innerHTML = `The marginalia ink faded beyond legibility. Score so far: <strong id="gameover-score">${state.score}</strong>.`;
       }
       setState(GAME_STATES.GAME_OVER);
     } else if (state.timeRemaining <= 0) {
+      sound.playGameOver();
       const goDesc = document.querySelector('#overlay-gameover .overlay-desc');
       if (goDesc) {
         goDesc.innerHTML = `Time expired before all crucibles reached equilibrium. Score so far: <strong id="gameover-score">${state.score}</strong>.`;

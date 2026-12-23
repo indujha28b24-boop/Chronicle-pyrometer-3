@@ -166,6 +166,12 @@ body {
   line-height: 1;
 }
 
+.volume-slider {
+  width: 68px;
+  accent-color: var(--brass-bright);
+  cursor: pointer;
+}
+
 .btn-primary {
   background: linear-gradient(180deg, #e0b462, #b88739);
   color: #1a1208;
