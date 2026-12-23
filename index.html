@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chronicle Pyrometer</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="hud">
+      <div class="brand">
+        <span class="brand-glyph" aria-hidden="true">◈</span>
+        <div>
+          <h1 class="brand-title">Chronicle Pyrometer</h1>
+          <p class="brand-subtitle" id="level-subtitle">Level I — First Ignition</p>
+        </div>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat">
+          <span class="stat-label">Crucibles</span>
+          <span class="stat-value" id="hud-crucibles">0 / 1</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Moves</span>
+          <span class="stat-value" id="hud-moves">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-prev" class="btn btn-icon" title="Previous level" aria-label="Previous level">‹</button>
+        <span class="level-indicator" id="level-indicator">1 / 4</span>
+        <button id="btn-next" class="btn btn-icon" title="Next level" aria-label="Next level">›</button>
+        <button id="btn-reset" class="btn" title="Reset level (R)">Reset</button>
+        <button id="btn-mute" class="btn btn-icon" title="Toggle sound (M)" aria-label="Toggle sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage-wrap">
+      <canvas id="game-canvas" width="900" height="600" aria-label="Chronicle Pyrometer puzzle board"></canvas>
+
+      <div id="overlay-title" class="overlay visible">
+        <div class="overlay-card">
+          <div class="overlay-emblem">◈</div>
+          <h2>Chronicle Pyrometer</h2>
+          <p class="overlay-desc">
+            Align brass mirrors, splitters, and tempering lenses to direct thermal beams into every crucible at its exact required temperature.
+          </p>
+          <div class="legend">
+            <span class="legend-chip temp-warm">Warm (1)</span>
+            <span class="legend-chip temp-hot">Hot (2)</span>
+            <span class="legend-chip temp-searing">Searing (3)</span>
+          </div>
+          <button id="btn-start" class="btn btn-primary">Begin Chronicle</button>
+        </div>
+      </div>
+
+      <div id="overlay-complete" class="overlay">
+        <div class="overlay-card">
+          <div class="overlay-emblem">✦</div>
+          <h2 id="complete-title">Chronicle Sealed</h2>
+          <p class="overlay-desc" id="complete-desc">All crucibles reached thermal equilibrium.</p>
+          <div class="complete-metrics">
+            <span>Moves: <strong id="complete-moves">0</strong></span>
+          </div>
+          <button id="btn-next-level" class="btn btn-primary">Next Level</button>
+        </div>
+      </div>
+
+      <div id="overlay-victory" class="overlay">
+        <div class="overlay-card">
+          <div class="overlay-emblem">✹</div>
+          <h2>All Four Chronicles Complete</h2>
+          <p class="overlay-desc">
+            Every pyrometer in the observatory hums in harmony. Total rotations across your journey: <strong id="total-moves">0</strong>.
+          </p>
+          <button id="btn-replay" class="btn btn-primary">Play Again</button>
+        </div>
+      </div>
+    </main>
+
+    <footer class="footer-bar">
+      <span id="level-hint">Click any brass optic to rotate clockwise. Right-click to rotate counter-clockwise.</span>
+      <span class="shortcuts">Shortcuts: <kbd>R</kbd> Reset · <kbd>M</kbd> Mute</span>
+    </footer>
+  </div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
